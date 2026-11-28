@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-> **v2.0.3** 加固中文模板执行边界，修复含百分号配置的读写问题。v2.0.2 用户建议升级。[查看 v2.0.3 更新说明](CHANGELOG.md#203)。
+> **v2.0.4** 强化落字和外部选区回载的 PowerShell 启动路径，并精简快捷码调试日志。[查看 v2.0.4 更新说明](CHANGELOG.md#204)。
 
 1. 从 [Releases](https://github.com/EllisMorrow/QuickKV/releases/latest) 下载并解压 Windows 程序，启动 QuickKV，阅读并确认启动声明。
 2. 在需要输入文字的地方按 `Ctrl + Space`，输入关键词或拼音首字母搜索。

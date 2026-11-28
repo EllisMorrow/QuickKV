@@ -47,6 +47,7 @@ from core.config import *
 from core.clipboard_timestamps import ClipboardTimestampStore, content_key, utf8_size_at_most
 from core.transcription import transcribe, TranscriptionError
 from core.template_renderer import TemplateRenderer, TemplateRenderError
+from utils.paths import get_system_powershell_path
 from ui.search_popup import SearchPopup
 from core.composition.mode import InputMode
 from core.composition.store import CompositionStore, STORAGE_ERRORS
@@ -837,8 +838,10 @@ if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
 """
         command = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
         try:
+            executable = get_system_powershell_path()
             return subprocess.Popen(
-                ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+                [executable, "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+                executable=executable,
                 creationflags=subprocess.CREATE_NO_WINDOW,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
@@ -1268,7 +1271,7 @@ if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
         target_hwnd = self._capture_target_hwnd()
         if self.is_draft_foreground(target_hwnd):
             return
-        log(f"主控制器收到快捷码匹配信号: {shortcut_code} | target_hwnd={target_hwnd}")
+        log(f"主控制器收到快捷码匹配信号 | target_hwnd={target_hwnd}")
         QTimer.singleShot(
             self.shortcut_erase_grace_ms,
             lambda content=full_content, code=shortcut_code, hwnd=target_hwnd: self._commit_shortcut_match(content, code, hwnd)

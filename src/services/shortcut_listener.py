@@ -192,7 +192,7 @@ class ShortcutListener(QObject):
 
             for code in self.sorted_codes:
                 if self.typed_buffer.endswith(code):
-                    log(f"快捷码 '{code}' 匹配成功! buffer='{self.typed_buffer}'")
+                    log("快捷码匹配成功。")
                     block = self.shortcut_map[code]
                     self.shortcut_matched.emit(block['full_content'], code)
                     self.typed_buffer = "" # 重置缓冲区
@@ -201,7 +201,7 @@ class ShortcutListener(QObject):
 
         except Exception as e:
             # 【关键】捕获所有未知异常，记录日志，并重置状态，但绝不让线程退出
-            log(f"CRITICAL: 快捷码监听器 _on_press 发生严重错误: {e}")
+            log(f"CRITICAL: 快捷码监听器 _on_press 发生严重错误: {type(e).__name__}")
             self.typed_buffer = ""
 
     def _listen(self):
@@ -232,7 +232,7 @@ class ShortcutListener(QObject):
                 if self.thread and self.thread.is_alive():
                     self.thread.join(timeout=1.5)
             except Exception as e:
-                log(f"CRITICAL: 停止快捷码监听服务时出错: {e}")
+                log(f"CRITICAL: 停止快捷码监听服务时出错: {type(e).__name__}")
             finally:
                 self.listener = None
                 self.thread = None

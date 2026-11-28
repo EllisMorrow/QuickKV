@@ -8,6 +8,7 @@ import subprocess
 import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
+from utils.paths import get_system_powershell_path
 
 
 class CompositionCapture(QObject):
@@ -106,8 +107,10 @@ if ($target.ToInt64() -ne {hwnd} -or $process -ne {pid} -or [QuickKV.Native]::Ge
 """.replace("{close}", "'@")
         command = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
         try:
+            executable = get_system_powershell_path()
             self.process = subprocess.Popen(
-                ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+                [executable, "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+                executable=executable,
                 creationflags=subprocess.CREATE_NO_WINDOW,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
