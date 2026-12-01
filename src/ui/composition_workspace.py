@@ -161,11 +161,11 @@ class CompositionWorkspace(QWidget, Workflows):
                 revision, model, anchor, cursor = self.memory_sessions.get(identity, (0, Document(), 0, 0))
                 spans = self.memory_candidate_spans.get(identity, ())
             self.session_id, self.revision = identity, revision
+            self.hidden_candidate_spans.clear()
             self.editor.load_state(EditorState(model, anchor, cursor))
             self.dirty = False
             self.refresh_annotations()
-            if self.detect:
-                self.restore_candidate_spans(spans)
+            self.restore_candidate_spans(spans)
         finally:
             self.loading = False
 

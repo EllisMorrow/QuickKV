@@ -1164,6 +1164,97 @@ class CompositionPopupTests(unittest.TestCase):
         QTest.keyClicks(ui.editor, "- Field:prototype")
         check(["Field", "prototype"])
 
+    def test_candidate_visibility_toggle_preserves_draft_through_reopen(self):
+        from PySide6.QtCore import QMimeData
+        from PySide6.QtWidgets import QMenu
+
+        popup = self.open()
+        popup.composition_button.click()
+        workspace = popup.composition
+        mime = QMimeData()
+        mime.setText("- Stage:pending\n- Next:later")
+        workspace.editor.insertFromMimeData(mime)
+
+        def toggle(ui, enabled):
+            menu = QMenu(ui)
+            ui.toggle_action(menu, "识别提示", "detect", "recognition", ui.refresh_recognition_preference)
+            menu.actions()[0].setChecked(enabled)
+
+        toggle(workspace, False)
+        self.assertFalse(workspace.editor.extraSelections())
+        toggle(workspace, True)
+        self.assertEqual([c.literal for c in workspace.candidates], ["Stage", "pending", "Next", "later"])
+        toggle(workspace, False)
+        workspace.editor.move_branch(1, -1)
+        self.assertFalse(workspace.editor.extraSelections())
+        self.assertTrue(workspace.save_catalog(workspace.catalog.replace_module(Module("Other", "other"))))
+        self.assertTrue(workspace.switch_module("other"))
+        self.assertTrue(workspace.switch_module("default-module"))
+        self.assertFalse(workspace.editor.extraSelections())
+        self.assertTrue(workspace.flush())
+        popup.close()
+        reopened = self.open()
+        reopened.composition_button.click()
+        ui = reopened.composition
+        self.assertFalse(ui.editor.extraSelections())
+        toggle(ui, True)
+        self.assertEqual([c.literal for c in ui.candidates], ["Next", "later", "Stage", "pending"])
+
+    def test_move_and_undo_restore_ignored_and_markdown_candidates(self):
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        raw = "- First:pending\n- Second:later"
+        mime = QMimeData()
+        mime.setText(raw)
+        ui.editor.insertFromMimeData(mime)
+        ignored = next(c for c in ui.candidates if c.literal == "pending")
+        ui.ignore_candidate(ignored)
+        ui.editor.move_branch(1, -1)
+        self.assertEqual([c.literal for c in ui.candidates], ["Second", "later", "First"])
+        ui.editor.undo()
+        self.assertEqual([c.literal for c in ui.candidates], ["First", "Second", "later"])
+        ui.editor.select_offsets(ignored.start + 1, ignored.start + 2)
+        QTest.keyClick(ui.editor, Qt.Key_Delete)
+        self.assertIn("pnding", [c.literal for c in ui.candidates])
+        ui.editor.undo()
+        self.assertEqual([c.literal for c in ui.candidates], ["First", "Second", "later"])
+        ui.editor.redo()
+        self.assertIn("pnding", [c.literal for c in ui.candidates])
+        ui.editor.undo()
+        ui.editor.select_offsets(0)
+        ui.editor.replace_selection(chr(96) * 3 + "\n")
+        self.assertFalse(ui.candidates)
+        ui.editor.undo()
+        self.assertEqual(ui.editor.model.raw, raw)
+        self.assertEqual([c.literal for c in ui.candidates], ["First", "Second", "later"])
+
+    def test_duplicate_module_with_body_preserves_pending_candidates(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QMimeData
+        from PySide6.QtWidgets import QInputDialog
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        mime = QMimeData()
+        mime.setText("- Stage:review、pending\r\n")
+        ui.editor.insertFromMimeData(mime)
+        original = ui.session_id
+        with (patch.object(QInputDialog, "getText", return_value=("Next week", True)),
+              patch.object(ui, "confirm", return_value=True)):
+            self.assertTrue(ui.edit_module_record(ui, ui.catalog.module(), "duplicate"))
+        target = next(module for module in ui.catalog.modules if module.name == "Next week")
+        self.assertTrue(ui.switch_module(target.id))
+        self.assertEqual(ui.editor.model.raw, mime.text())
+        self.assertEqual([t.literal for t in ui.editor.model.tokens], ["review"])
+        self.assertEqual([c.literal for c in ui.candidates], ["Stage", "pending"])
+        ui.ignore_candidate(ui.candidates[1])
+        self.assertTrue(ui.switch_module(original))
+        self.assertEqual([c.literal for c in ui.candidates], ["Stage", "pending"])
+
     def test_candidates_and_relocated_ignore_survive_module_switch_and_reopen(self):
         from unittest.mock import patch
         from PySide6.QtCore import QMimeData

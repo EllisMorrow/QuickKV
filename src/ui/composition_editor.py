@@ -18,10 +18,12 @@ class EditorState:
     document: Document
     anchor: int = 0
     cursor: int = 0
+    annotations: tuple | None = None
 
 
 class CompositionEditor(QPlainTextEdit):
     changed = Signal()
+    history_restored = Signal(object)
     pasting = Signal(int, int, int)
     pasted = Signal(int, int, bool)
     lookup_requested = Signal()
@@ -49,6 +51,7 @@ class CompositionEditor(QPlainTextEdit):
         self.composing = False
         self.recognize_paste = True
         self.prepare_recognized_paste = None
+        self.capture_annotations = None
         self.document().contentsChange.connect(self._accept_native_change)
         self.update_tab_distance()
 
@@ -75,7 +78,8 @@ class CompositionEditor(QPlainTextEdit):
 
     def capture(self, cursor=None):
         anchor, position = self.offsets(cursor)
-        return EditorState(self.model, anchor, position)
+        annotations = self.capture_annotations() if self.capture_annotations else None
+        return EditorState(self.model, anchor, position, annotations)
 
     def select_offsets(self, anchor, position=None):
         cursor = QTextCursor(self.document())
@@ -163,7 +167,8 @@ class CompositionEditor(QPlainTextEdit):
             self._show_state(self._cursor_before_input or self.state)
             return
         after = detach_extended_field_tokens(after, start, start + len(inserted))
-        previous = self._cursor_before_input or EditorState(before, start, end)
+        previous = self._cursor_before_input or EditorState(
+            before, start, end, self.capture_annotations() if self.capture_annotations else None)
         timestamp = time.monotonic()
         simple_typing = start == end and len(inserted) == 1 and inserted != "\n" and after.tokens == before.tokens
         if not (simple_typing and self._typing and self._typing[0] == start and timestamp - self._typing[1] < 0.75):
@@ -181,13 +186,16 @@ class CompositionEditor(QPlainTextEdit):
             old = self.undo_stack.pop()
             self._undo_characters -= len(old.document.text)
             self._show_state(old)
+            self.history_restored.emit(old.annotations)
             self.changed.emit()
 
     def redo(self):
         if self.redo_stack and not self.composing:
             self._typing = None
             self._remember(self.capture())
-            self._show_state(self.redo_stack.pop())
+            state = self.redo_stack.pop()
+            self._show_state(state)
+            self.history_restored.emit(state.annotations)
             self.changed.emit()
 
     def inputMethodEvent(self, event):

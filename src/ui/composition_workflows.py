@@ -132,6 +132,8 @@ class Workflows:
         self.memory_sessions = {}
         self.memory_candidate_spans = {}
         self.ignored_dirty = False
+        self.hidden_candidate_spans = set()
+        self.annotation_history = None
         self.module_shortcuts = []
         self.templates = {}
         self.frameworks = {}
@@ -153,6 +155,8 @@ class Workflows:
         self.backup_timer = QTimer(self, interval=900_000)
         self.backup_timer.timeout.connect(self.auto_backup)
         self.editor.prepare_recognized_paste = self.prepare_recognized_paste
+        self.editor.capture_annotations = self.capture_candidate_history
+        self.editor.history_restored.connect(self.queue_candidate_history)
         self.paste_candidate_spans = None
         self.paste_edit = None
         self.editor.pasting.connect(self.remember_paste_candidates)
@@ -362,11 +366,13 @@ class Workflows:
             if not self.flush():
                 return
             try:
-                old = (self.store.load_draft(current.id) if self.store else self.memory_sessions.get(current.id))
+                old = (self.store.load_draft_with_candidates(current.id) if self.store
+                       else self.memory_sessions.get(current.id))
                 if old and self.store:
-                    self.store.save_draft(module.id, 1, old[1], old[2], old[3])
+                    self.store.save_draft(module.id, 1, old[1], old[2], old[3], candidate_spans=old[4])
                 elif old:
                     self.memory_sessions[module.id] = old
+                    self.memory_candidate_spans[module.id] = self.memory_candidate_spans.get(current.id, ())
             except WORKFLOW_ERRORS:
                 self.report("无法复制模块正文")
                 return
@@ -696,7 +702,7 @@ class Workflows:
         menu.addAction("从外部选区载入", self.external_reload_requested.emit)
         menu.addAction("从剪贴板回载并新建模块", lambda: self.open_reload(QApplication.clipboard().text()))
         menu.addAction("打开回载建立的模块", self.choose_reload)
-        self.toggle_action(menu, "识别提示", "detect", "recognition", self.refresh_annotations)
+        self.toggle_action(menu, "识别提示", "detect", "recognition", self.refresh_recognition_preference)
         menu.exec(self.reload_button.mapToGlobal(QPoint(0, self.reload_button.height())))
 
     def toggle_action(self, menu, label, attribute, key, refresh=None):
@@ -760,7 +766,9 @@ class Workflows:
                 and bool({token.id for token in previous.tokens} - {token.id for token in model.tokens}))
         same_text_edit = (previous is not None and previous is not model
                           and old_session == self.session_id and previous.text == model.text)
-        changed_text = previous is not None and old_session == self.session_id and previous.text != model.text
+        history, self.annotation_history = self.annotation_history, None
+        changed_text = (history is None and previous is not None and old_session == self.session_id
+                        and previous.text != model.text)
         text_edit = changed_text and self.paste_edit is None
         if changed_text:
             if self.paste_edit is not None:
@@ -775,12 +783,33 @@ class Workflows:
                 while old_end > start and new_end > start and before[old_end - 1] == after[new_end - 1]:
                     old_end -= 1
                     new_end -= 1
-            self.relocate_ignored_candidates(previous, model, start, old_end, new_end)
+            unchanged_rows = self.unchanged_candidate_rows(previous, model)
+            self.relocate_ignored_candidates(previous, model, start, old_end, new_end, unchanged_rows)
+            hidden = self.relocate_spans(self.hidden_candidate_spans, start, old_end, new_end)
+            for left, right, literal in self.hidden_candidate_spans:
+                if right > start and left < old_end:
+                    node = previous.nodes[previous.line_index(left)]
+                    if node.id in unchanged_rows:
+                        delta = unchanged_rows[node.id] - node.start
+                        hidden.add((left + delta, right + delta, literal))
+            self.hidden_candidate_spans = hidden
         self.analysis_key += 1
         self.analysis_pending = None
         self.analysis_timer.stop()
         remaining = []
-        if same_text_edit:
+        if history is not None:
+            visible, hidden, ignored = history
+            current_ignored = {key for key in self.ignored if key[0] == self.session_id}
+            if current_ignored != ignored:
+                self.ignored.difference_update(current_ignored)
+                self.ignored.update(ignored)
+                self.persist_ignored_candidates()
+            if self.detect:
+                self.hidden_candidate_spans.clear()
+                remaining = self.scan_candidate_spans(visible | hidden)
+            else:
+                self.hidden_candidate_spans = visible | hidden
+        elif same_text_edit:
             tokens = iter(model.tokens)
             token = next(tokens, None)
             for candidate in self.candidates:
@@ -806,7 +835,8 @@ class Workflows:
         if getattr(self, "candidate_dialog", None):
             self.candidate_dialog.close()
         self.paint_candidates()
-        if self.detect and (lost and not text_edit or not same_text_edit and self.session_id.startswith("reload-")):
+        if history is None and self.detect and (
+                lost and not text_edit or not same_text_edit and self.session_id.startswith("reload-")):
             self.analysis_timer.start()
         if self.editor.model is not getattr(self, "indicator_document", None):
             self.indicator_document = self.editor.model
@@ -829,13 +859,17 @@ class Workflows:
         return attach_certain(model, candidates, plain_words=plain)
 
     def relocate_candidate_spans(self, start, replaced_end, inserted_end):
+        return self.relocate_spans(self.visible_candidate_spans(), start, replaced_end, inserted_end)
+
+    @staticmethod
+    def relocate_spans(original, start, replaced_end, inserted_end):
         shift = inserted_end - replaced_end
         spans = set()
-        for candidate in self.candidates:
-            if candidate.end <= start:
-                spans.add((candidate.start, candidate.end, candidate.literal))
-            elif candidate.start >= replaced_end:
-                spans.add((candidate.start + shift, candidate.end + shift, candidate.literal))
+        for left, right, literal in original:
+            if right <= start:
+                spans.add((left, right, literal))
+            elif left >= replaced_end:
+                spans.add((left + shift, right + shift, literal))
         return spans
 
     def remember_paste_candidates(self, start, replaced_end, inserted_end):
@@ -928,22 +962,52 @@ class Workflows:
             self.candidates = current
             self.paint_candidates()
 
+    def visible_candidate_spans(self):
+        return frozenset((c.start, c.end, c.literal) for c in self.candidates)
+
     def current_candidate_spans(self):
-        return [(c.start, c.end, c.literal) for c in self.candidates]
+        return sorted(self.visible_candidate_spans() | self.hidden_candidate_spans)
+
+    def capture_candidate_history(self):
+        return (self.visible_candidate_spans(), frozenset(self.hidden_candidate_spans),
+                frozenset(key for key in self.ignored if key[0] == self.session_id))
+
+    def queue_candidate_history(self, history):
+        self.annotation_history = history
+
+    def refresh_recognition_preference(self):
+        self.hidden_candidate_spans.update(self.visible_candidate_spans())
+        self.refresh_annotations()
+        if self.detect:
+            saved = self.hidden_candidate_spans
+            self.hidden_candidate_spans = set()
+            self.restore_candidate_spans(saved)
 
     def restore_candidate_spans(self, saved):
+        spans = self.valid_candidate_spans(saved)
+        if not self.detect:
+            self.hidden_candidate_spans = spans
+        elif spans:
+            self.accept_analysis(self.analysis_key, self.scan_candidate_spans(spans))
+
+    def valid_candidate_spans(self, saved):
         model = self.editor.model
-        if not isinstance(saved, (list, tuple)):
-            return
-        spans = {(left, right, literal) for item in saved
+        if not isinstance(saved, (list, tuple, set, frozenset)):
+            return set()
+        return {(left, right, literal) for item in saved
                  if isinstance(item, (list, tuple)) and len(item) == 3
                  for left, right, literal in (item,)
                  if type(left) is int and type(right) is int and isinstance(literal, str)
                  and 0 <= left < right <= len(model.text) and model.text[left:right] == literal}
-        if spans:
-            bounds = min(left for left, _, _ in spans), max(right for _, right, _ in spans)
-            found = self.get_recognizer().scan(model, bounds, structured=True, contextual_spans=spans)
-            self.accept_analysis(self.analysis_key, (c for c in found if (c.start, c.end, c.literal) in spans))
+
+    def scan_candidate_spans(self, spans):
+        if not spans:
+            return ()
+        model = self.editor.model
+        bounds = min(left for left, _, _ in spans), max(right for _, right, _ in spans)
+        found = self.get_recognizer().scan(model, bounds, structured=True, contextual_spans=spans)
+        return tuple(c for c in found if (c.start, c.end, c.literal) in spans
+                     and self.candidate_key(c) not in self.ignored)
 
     def paint_candidates(self):
         if self.editor._rendering:
@@ -1144,18 +1208,37 @@ class Workflows:
         self.candidates = tuple(c for c in self.candidates if c != candidate)
         self.paint_candidates()
 
-    def relocate_ignored_candidates(self, previous, model, start, old_end, new_end):
+    def unchanged_candidate_rows(self, previous, model):
+        relevant = {key[1] for key in self.ignored if key[0] == self.session_id}
+        relevant.update(previous.nodes[previous.line_index(left)].id for left, _, _ in self.hidden_candidate_spans)
+        if not relevant:
+            return {}
+        old = {node.id: previous.line_bounds(index) for index, node in enumerate(previous.nodes)
+               if node.id in relevant}
+        unchanged = {}
+        for index, node in enumerate(model.nodes):
+            if node.id in old:
+                origin, stop = old[node.id]
+                target, end = model.line_bounds(index)
+                if previous.text[origin:stop].removesuffix("\n") == model.text[target:end].removesuffix("\n"):
+                    unchanged[node.id] = target
+        return unchanged
+
+    def relocate_ignored_candidates(self, previous, model, start, old_end, new_end, unchanged_rows):
         local = {key for key in self.ignored if key[0] == self.session_id}
         if not local:
             return
-        starts = {node.id: node.start for node in previous.nodes}
+        old_rows = {node.id: node.start for node in previous.nodes}
         remapped = set()
         for identity, node_id, offset, literal in local:
-            if node_id not in starts:
+            if node_id not in old_rows:
                 continue
-            left = starts[node_id] + offset
+            left = old_rows[node_id] + offset
             right = left + len(literal)
             if previous.text[left:right] != literal:
+                continue
+            if node_id in unchanged_rows:
+                remapped.add((identity, node_id, offset, literal))
                 continue
             if left >= old_end:
                 left += new_end - old_end
