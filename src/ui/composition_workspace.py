@@ -156,13 +156,16 @@ class CompositionWorkspace(QWidget, Workflows):
         self.loading = True
         try:
             if self.store:
-                revision, model, anchor, cursor = self.store.load_draft(identity)
+                revision, model, anchor, cursor, spans = self.store.load_draft_with_candidates(identity)
             else:
                 revision, model, anchor, cursor = self.memory_sessions.get(identity, (0, Document(), 0, 0))
+                spans = self.memory_candidate_spans.get(identity, ())
             self.session_id, self.revision = identity, revision
             self.editor.load_state(EditorState(model, anchor, cursor))
             self.dirty = False
             self.refresh_annotations()
+            if self.detect:
+                self.restore_candidate_spans(spans)
         finally:
             self.loading = False
 
@@ -233,10 +236,13 @@ class CompositionWorkspace(QWidget, Workflows):
         try:
             revision = self.revision + 1
             if self.store:
-                if self.store.save_draft(self.session_id, revision, state.document, state.anchor, state.cursor) is False:
+                records = {"ignored_candidates": sorted(self.ignored)} if self.ignored_dirty else None
+                if self.store.save_draft(self.session_id, revision, state.document, state.anchor, state.cursor,
+                                         records=records, candidate_spans=self.current_candidate_spans()) is False:
                     raise CompositionStorageError("模块正文版本冲突")
             elif self.factory is None:
                 self.memory_sessions[self.session_id] = (revision, state.document, state.anchor, state.cursor)
+                self.memory_candidate_spans[self.session_id] = self.current_candidate_spans()
             else:
                 raise CompositionStorageError("模块存储不可用")
         except STORAGE_ERRORS:
@@ -246,6 +252,7 @@ class CompositionWorkspace(QWidget, Workflows):
                 self.report(message, persistent=True)
             return False
         self.revision, self.dirty = revision, False
+        self.ignored_dirty = False
         if self.status.text().startswith("模块正文保存失败，"):
             self.status.clear()
             self.status.hide()
@@ -280,7 +287,10 @@ class CompositionWorkspace(QWidget, Workflows):
                 document.validate()
                 records["__draft__"] = (self.session_id, self.revision + 1, {
                     "document": document.to_record(), "anchor": cursor, "cursor": cursor,
+                    "candidate_spans": self.current_candidate_spans(),
                 })
+                if self.ignored_dirty:
+                    records["ignored_candidates"] = sorted(self.ignored)
             if self.store:
                 if new_draft is not None:
                     self.store.save_draft(active_session, 1, new_draft, 0, 0, records=records)
@@ -307,6 +317,7 @@ class CompositionWorkspace(QWidget, Workflows):
         self.group_favorites = favorites
         if draft_update is not None:
             self.revision += 1
+            self.ignored_dirty = False
         self.refresh_modules()
         if word is not None or words:
             self.library_changed.emit()

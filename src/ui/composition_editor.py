@@ -10,6 +10,7 @@ from PySide6.QtGui import QAction, QFontMetricsF, QKeySequence, QTextCursor
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
 
 from core.composition.document import Document, project, python_offset, qt_offset
+from core.composition.recognition import detach_extended_field_tokens
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class EditorState:
 
 class CompositionEditor(QPlainTextEdit):
     changed = Signal()
+    pasting = Signal(int, int, int)
     pasted = Signal(int, int, bool)
     lookup_requested = Signal()
     submit_requested = Signal()
@@ -160,6 +162,7 @@ class CompositionEditor(QPlainTextEdit):
             # Reject an unexpected edit instead of guessing which metadata moved.
             self._show_state(self._cursor_before_input or self.state)
             return
+        after = detach_extended_field_tokens(after, start, start + len(inserted))
         previous = self._cursor_before_input or EditorState(before, start, end)
         timestamp = time.monotonic()
         simple_typing = start == end and len(inserted) == 1 and inserted != "\n" and after.tokens == before.tokens
@@ -233,7 +236,8 @@ class CompositionEditor(QPlainTextEdit):
 
     def replace_selection(self, text):
         start, end = sorted(self.offsets())
-        self.apply(self.model.splice(start, end, text), start + len(project(text)))
+        stop = start + len(project(text))
+        self.apply(detach_extended_field_tokens(self.model.splice(start, end, text), start, stop), stop)
 
     def insertFromMimeData(self, mime):
         if mime.hasText():
@@ -241,8 +245,10 @@ class CompositionEditor(QPlainTextEdit):
             raw = mime.text()
             stop = first + len(project(raw))
             updated = self.model.splice(first, last, raw)
+            updated = detach_extended_field_tokens(updated, first, stop)
             if self.recognize_paste and self.prepare_recognized_paste:
                 updated = self.prepare_recognized_paste(updated, first, stop)
+            self.pasting.emit(first, last, stop)
             self.apply(updated, stop)
             self.pasted.emit(first, stop, self.recognize_paste)
 

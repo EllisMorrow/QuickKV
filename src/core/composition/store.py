@@ -170,11 +170,13 @@ class CompositionStore:
             self._write_records(connection, records)
             connection.commit()
 
-    def save_draft(self, identity, revision, document, anchor, cursor, *, records=None):
+    def save_draft(self, identity, revision, document, anchor, cursor, *, records=None, candidate_spans=()):
         document.validate()
         if not (0 <= anchor <= len(document.text) and 0 <= cursor <= len(document.text)):
             raise ValueError("Invalid saved selection")
         record = {"document": document.to_record(), "anchor": anchor, "cursor": cursor}
+        if candidate_spans:
+            record["candidate_spans"] = candidate_spans
         with self._lock, self._open() as connection:
             connection.execute("BEGIN IMMEDIATE")
             if records is not None:
@@ -200,17 +202,21 @@ class CompositionStore:
             return tuple(row[0] for row in connection.execute("SELECT id FROM drafts ORDER BY rowid DESC"))
 
     def load_draft(self, identity):
+        return self.load_draft_with_candidates(identity)[:4]
+
+    def load_draft_with_candidates(self, identity):
         with self._open() as connection:
             row = connection.execute("SELECT revision, data FROM drafts WHERE id=?", (identity,)).fetchone()
         if row is None:
-            return 0, Document(), 0, 0
+            return 0, Document(), 0, 0, ()
         revision, record = row
         stored = json.loads(record)
         document = Document.load(stored["document"])
         anchor, cursor = stored["anchor"], stored["cursor"]
         if not (0 <= anchor <= len(document.text) and 0 <= cursor <= len(document.text)):
             raise CompositionStorageError("无法恢复无效的草稿选区")
-        return revision, document, anchor, cursor
+        spans = stored.get("candidate_spans", ())
+        return revision, document, anchor, cursor, spans
 
     @staticmethod
     def _require_no_intent(connection):

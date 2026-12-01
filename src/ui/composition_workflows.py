@@ -130,6 +130,8 @@ class FragmentDialog(QDialog):
 class Workflows:
     def setup_workflows(self):
         self.memory_sessions = {}
+        self.memory_candidate_spans = {}
+        self.ignored_dirty = False
         self.module_shortcuts = []
         self.templates = {}
         self.frameworks = {}
@@ -151,6 +153,9 @@ class Workflows:
         self.backup_timer = QTimer(self, interval=900_000)
         self.backup_timer.timeout.connect(self.auto_backup)
         self.editor.prepare_recognized_paste = self.prepare_recognized_paste
+        self.paste_candidate_spans = None
+        self.paste_edit = None
+        self.editor.pasting.connect(self.remember_paste_candidates)
         self.editor.pasted.connect(self.analyze_after_paste)
         self.editor.selectionChanged.connect(self.selection_updated)
         self.indicator_timer = self.timer(0, self.refresh_indicators)
@@ -755,6 +760,22 @@ class Workflows:
                 and bool({token.id for token in previous.tokens} - {token.id for token in model.tokens}))
         same_text_edit = (previous is not None and previous is not model
                           and old_session == self.session_id and previous.text == model.text)
+        changed_text = previous is not None and old_session == self.session_id and previous.text != model.text
+        text_edit = changed_text and self.paste_edit is None
+        if changed_text:
+            if self.paste_edit is not None:
+                start, old_end, new_end = self.paste_edit
+            else:
+                before, after = previous.text, model.text
+                start = 0
+                common = min(len(before), len(after))
+                while start < common and before[start] == after[start]:
+                    start += 1
+                old_end, new_end = len(before), len(after)
+                while old_end > start and new_end > start and before[old_end - 1] == after[new_end - 1]:
+                    old_end -= 1
+                    new_end -= 1
+            self.relocate_ignored_candidates(previous, model, start, old_end, new_end)
         self.analysis_key += 1
         self.analysis_pending = None
         self.analysis_timer.stop()
@@ -767,11 +788,25 @@ class Workflows:
                     token = next(tokens, None)
                 if not token or candidate.end <= token.start:
                     remaining.append(candidate)
+        elif text_edit and (self.detect or self.candidates):
+            # Recheck both the edited lines and surviving candidate spans
+            # against the new document's Markdown boundaries.
+            spans = self.relocate_candidate_spans(start, old_end, new_end)
+            edited_start = model.nodes[model.line_index(start)].start
+            edited_end = model.line_bounds(model.line_index(new_end))[1]
+            if spans or self.detect:
+                bounds = (min(edited_start, min((left for left, _, _ in spans), default=edited_start)),
+                          max(edited_end, max((right for _, right, _ in spans), default=edited_end)))
+                remaining = [candidate for candidate in self.get_recognizer().scan(
+                    model, bounds, structured=True, contextual_spans=spans)
+                    if ((candidate.start, candidate.end, candidate.literal) in spans
+                        or self.detect and edited_start <= candidate.start < edited_end)
+                    and self.candidate_key(candidate, model) not in self.ignored]
         self.candidates = tuple(remaining)
         if getattr(self, "candidate_dialog", None):
             self.candidate_dialog.close()
         self.paint_candidates()
-        if self.detect and (lost or not same_text_edit and self.session_id.startswith("reload-")):
+        if self.detect and (lost and not text_edit or not same_text_edit and self.session_id.startswith("reload-")):
             self.analysis_timer.start()
         if self.editor.model is not getattr(self, "indicator_document", None):
             self.indicator_document = self.editor.model
@@ -793,14 +828,37 @@ class Workflows:
                     plain.add(label)
         return attach_certain(model, candidates, plain_words=plain)
 
+    def relocate_candidate_spans(self, start, replaced_end, inserted_end):
+        shift = inserted_end - replaced_end
+        spans = set()
+        for candidate in self.candidates:
+            if candidate.end <= start:
+                spans.add((candidate.start, candidate.end, candidate.literal))
+            elif candidate.start >= replaced_end:
+                spans.add((candidate.start + shift, candidate.end + shift, candidate.literal))
+        return spans
+
+    def remember_paste_candidates(self, start, replaced_end, inserted_end):
+        self.paste_edit = (start, replaced_end, inserted_end)
+        self.paste_candidate_spans = self.relocate_candidate_spans(start, replaced_end, inserted_end)
+
     def analyze_after_paste(self, start, stop, recognize):
+        retained = self.paste_candidate_spans
+        self.paste_candidate_spans = None
+        self.paste_edit = None
         if recognize:
             if start < stop:
-                self.analyze((start, stop))
+                if not retained and self.detect and self.session_id.startswith("reload-"):
+                    self.analysis_timer.stop()
+                    self.analyze()
+                else:
+                    self.analyze((start, stop), retained=retained)
         elif not recognize and self.session_id.startswith("reload-"):
             self.ignored.update(self.candidate_key(item) for item in
                                 self.get_recognizer().scan(self.editor.model, (start, stop), structured=True))
             self.persist_ignored_candidates()
+        elif retained:
+            self.analyze((start, start), contained=True, retained=retained)
 
     def get_recognizer(self):
         if self.recognizer_catalog != self.catalog:
@@ -808,27 +866,32 @@ class Workflows:
             self.recognizer_catalog = self.catalog
         return self.recognizer
 
-    def analyze(self, bounds=None, *, explicit=False, contained=False):
+    def analyze(self, bounds=None, *, explicit=False, contained=False, retained=()):
         if self.editor.composing:
             return
         model, recognizer = self.editor.model, self.get_recognizer()
         self.analysis_key += 1
         if bounds is not None:
-            # A deferred full scan uses the passive rules and must not replace
-            # candidates just found by the more detailed selection scan.
+            # A bounded scan takes ownership of annotations for this edit.
             self.analysis_timer.stop()
             self.analysis_pending = None
             start, end = bounds
-            span = (model.nodes[model.line_index(start)].start, model.line_bounds(model.line_index(end))[1])
-            candidates = tuple(c for c in recognizer.scan(model, span, structured=True)
-                               if (start <= c.start and c.end <= end if contained
-                                   else c.start < end and c.end > start))
+            first = min((left for left, _, _ in retained), default=start)
+            last = max((right for _, right, _ in retained), default=end)
+            span = (model.nodes[model.line_index(min(start, first))].start,
+                    model.line_bounds(model.line_index(max(end, last)))[1])
+            candidates = tuple(c for c in recognizer.scan(model, span, structured=True, contextual_spans=retained)
+                               if ((c.start, c.end, c.literal) in retained
+                                   or (start <= c.start and c.end <= end if contained
+                                       else c.start < end and c.end > start)))
             if explicit:
                 removed = self.ignored.intersection(self.candidate_key(c) for c in candidates)
                 if removed:
                     self.ignored.difference_update(removed)
                     self.persist_ignored_candidates()
-            unaffected = (c for c in self.candidates if c.end <= start or c.start >= end)
+            scanned = {(c.start, c.end) for c in candidates}
+            unaffected = (c for c in self.candidates if (c.end <= start or c.start >= end)
+                          and (c.start, c.end) not in scanned)
             self.accept_analysis(self.analysis_key, sorted((*unaffected, *candidates), key=lambda c: c.start))
             if explicit and not candidates:
                 self.report("选区内没有可识别的组合词")
@@ -859,8 +922,28 @@ class Workflows:
 
     def accept_analysis(self, key, candidates):
         if key == self.analysis_key:
-            self.candidates = tuple(c for c in candidates if self.candidate_key(c) not in self.ignored)
+            current = tuple(c for c in candidates if self.candidate_key(c) not in self.ignored)
+            if current != self.candidates and not self.loading:
+                self.schedule_save()
+            self.candidates = current
             self.paint_candidates()
+
+    def current_candidate_spans(self):
+        return [(c.start, c.end, c.literal) for c in self.candidates]
+
+    def restore_candidate_spans(self, saved):
+        model = self.editor.model
+        if not isinstance(saved, (list, tuple)):
+            return
+        spans = {(left, right, literal) for item in saved
+                 if isinstance(item, (list, tuple)) and len(item) == 3
+                 for left, right, literal in (item,)
+                 if type(left) is int and type(right) is int and isinstance(literal, str)
+                 and 0 <= left < right <= len(model.text) and model.text[left:right] == literal}
+        if spans:
+            bounds = min(left for left, _, _ in spans), max(right for _, right, _ in spans)
+            found = self.get_recognizer().scan(model, bounds, structured=True, contextual_spans=spans)
+            self.accept_analysis(self.analysis_key, (c for c in found if (c.start, c.end, c.literal) in spans))
 
     def paint_candidates(self):
         if self.editor._rendering:
@@ -1052,14 +1135,39 @@ class Workflows:
         return self.session_id, node.id, candidate.start - node.start, candidate.literal
 
     def persist_ignored_candidates(self):
-        if not self.save_record("ignored_candidates", sorted(self.ignored)):
-            self.report("忽略状态保留在当前会话，暂未保存")
+        self.ignored_dirty = True
+        self.schedule_save()
 
     def ignore_candidate(self, candidate):
         self.ignored.add(self.candidate_key(candidate))
         self.persist_ignored_candidates()
         self.candidates = tuple(c for c in self.candidates if c != candidate)
         self.paint_candidates()
+
+    def relocate_ignored_candidates(self, previous, model, start, old_end, new_end):
+        local = {key for key in self.ignored if key[0] == self.session_id}
+        if not local:
+            return
+        starts = {node.id: node.start for node in previous.nodes}
+        remapped = set()
+        for identity, node_id, offset, literal in local:
+            if node_id not in starts:
+                continue
+            left = starts[node_id] + offset
+            right = left + len(literal)
+            if previous.text[left:right] != literal:
+                continue
+            if left >= old_end:
+                left += new_end - old_end
+            elif right > start:
+                continue
+            if model.text[left:left + len(literal)] == literal:
+                node = model.nodes[model.line_index(left)]
+                remapped.add((identity, node.id, left - node.start, literal))
+        if remapped != local:
+            self.ignored.difference_update(local)
+            self.ignored.update(remapped)
+            self.persist_ignored_candidates()
 
     def establish(self, candidate, chosen=None):
         document = self.editor.model
@@ -1081,6 +1189,18 @@ class Workflows:
         if document is self.editor.model:
             try:
                 attached = document.attach(chosen.token(candidate.start, candidate.end, candidate.literal))
+                if (document.text.find(candidate.literal, 0, candidate.start) >= 0
+                        or document.text.find(candidate.literal, candidate.end) >= 0):
+                    # Reuse the approved structure only where it is now an exact,
+                    # unambiguous match. Leave ignored and ambiguous copies alone.
+                    interpretation = replace(chosen, requires_confirmation=False, suggested_group="")
+                    recognizer = self.get_recognizer() if catalog == self.catalog else Recognizer(catalog)
+                    matches = recognizer.scan(attached, structured=True)
+                    attached = attach_certain(attached, (
+                        match for match in matches if match.literal == candidate.literal and match.certain
+                        and match.interpretations[0] == interpretation
+                        and self.candidate_key(match, attached) not in self.ignored
+                    ))
                 if catalog != self.catalog or words:
                     if not self.save_catalog(catalog, words=words, draft_update=(attached, candidate.end)):
                         return

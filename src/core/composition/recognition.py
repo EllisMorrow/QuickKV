@@ -157,6 +157,29 @@ def position_parts(text):
             hidden = next(protected, None)
 
 
+def detach_extended_field_tokens(document, start, stop):
+    adjacent = tuple(token for token in document.tokens if token.end == start or token.start == stop)
+    if not adjacent:
+        return document
+    lower = min(token.start for token in adjacent)
+    upper = max(token.end for token in adjacent)
+    detached = set()
+    for offset, part in position_parts(document.text):
+        if offset >= upper:
+            break
+        if offset + len(part) <= lower:
+            continue
+        for local, literal, _, field in expression_spans(part, include_keys=True):
+            if field:
+                left = offset + local
+                right = left + len(literal)
+                detached.update(token.id for token in adjacent if left <= token.start and token.end <= right
+                                and (left, right) != (token.start, token.end))
+    if not detached:
+        return document
+    return replace(document, tokens=tuple(token for token in document.tokens if token.id not in detached))
+
+
 class Recognizer:
     def __init__(self, catalog):
         self.groups = catalog.groups
@@ -308,7 +331,7 @@ class Recognizer:
                 choices.append(Interpretation(main, prefix, suffix, requires_confirmation=True))
         return tuple(choices)
 
-    def scan(self, document, bounds=None, *, structured=False):
+    def scan(self, document, bounds=None, *, structured=False, contextual_spans=()):
         results = []
         start, end = bounds or (0, len(document.text))
         existing = iter(document.tokens)
@@ -325,7 +348,8 @@ class Recognizer:
                     token = next(existing, None)
                 if token and token.start < limit:
                     continue
-                exact = structured and (position, limit) == (start, end)
+                exact = structured and ((position, limit) == (start, end)
+                                        or (position, limit, literal) in contextual_spans)
                 choices = self.interpret(literal, contextual=contextual or exact)
                 if (not choices and structured and field
                         and (SIMPLE_UNKNOWN.fullmatch(literal) or (len(literal) <= 36 and UNKNOWN_PART.fullmatch(literal)))

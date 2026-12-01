@@ -1120,6 +1120,185 @@ class CompositionPopupTests(unittest.TestCase):
         self.assertEqual([c.literal for c in ui.candidates], ["日期", "进度", "待校验", "待整理"])
         self.assertEqual(ui.editor.model.raw, raw)
 
+    def test_editing_key_and_value_rediscovers_candidates_in_place(self):
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        ui.editor.apply(Document.from_raw(""))
+        mime = QMimeData()
+        mime.setText("- 阶段：review、待复核\n- 来源：样张")
+        ui.editor.insertFromMimeData(mime)
+
+        def check(expected):
+            self.assertEqual([candidate.literal for candidate in ui.candidates], expected)
+            self.assertEqual([item.cursor.selectedText() for item in ui.editor.extraSelections()], expected)
+
+        self.assertEqual([token.literal for token in ui.editor.model.tokens], ["review"])
+        check(["阶段", "待复核", "来源", "样张"])
+        colon = ui.editor.model.text.index("：")
+        ui.editor.select_offsets(colon)
+        QTest.keyClicks(ui.editor, "2")
+        check(["阶段2", "待复核", "来源", "样张"])
+        token, = ui.editor.model.tokens
+        for position, value in ((token.start, "Xreview"), (token.end, "reviewX")):
+            ui.editor.select_offsets(position)
+            QTest.keyClicks(ui.editor, "X")
+            self.assertFalse(ui.editor.model.tokens)
+            check(["阶段2", value, "待复核", "来源", "样张"])
+            ui.editor.undo()
+            self.assertEqual(ui.editor.model.tokens, (token,))
+        ui.editor.select_offsets(token.start + 1)
+        QTest.keyClicks(ui.editor, "X")
+        self.assertFalse(ui.editor.model.tokens)
+        check(["阶段2", "rXeview", "待复核", "来源", "样张"])
+        edited = ui.editor.model.text.index("：")
+        ui.editor.select_offsets(edited, edited + 1)
+        QTest.keyClick(ui.editor, Qt.Key_Delete)
+        check(["来源", "样张"])
+        ui.editor.undo()
+        check(["阶段2", "rXeview", "待复核", "来源", "样张"])
+
+        ui.editor.apply(Document.from_raw(""))
+        QTest.keyClicks(ui.editor, "- Field:prototype")
+        check(["Field", "prototype"])
+
+    def test_candidates_and_relocated_ignore_survive_module_switch_and_reopen(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        self.assertTrue(ui.save_catalog(ui.catalog.replace_module(Module("Notes", "notes"))))
+        mime = QMimeData()
+        mime.setText("- 进度：review、样件核对、样件核对\r\n")
+        ui.editor.insertFromMimeData(mime)
+        first, second = [c for c in ui.candidates if c.literal == "样件核对"]
+        ui.ignore_candidate(first)
+        mime.setText("- 仅文字：保持原样")
+        with patch.object(ui.editor, "paste", lambda: ui.editor.insertFromMimeData(mime)):
+            ui.editor.paste_as_text()
+
+        pos = ui.editor.model.text.index("进度")
+        ui.editor.select_offsets(pos)
+        QTest.keyClicks(ui.editor, "X")
+
+        def check(workspace, offset):
+            self.assertEqual([(c.start, c.literal) for c in workspace.candidates],
+                             [(pos, "X进度"), (second.start + offset, "样件核对")])
+            self.assertEqual([s.cursor.selectedText() for s in workspace.editor.extraSelections()],
+                             ["X进度", "样件核对"])
+            self.assertEqual([token.literal for token in workspace.editor.model.tokens], ["review"])
+
+        check(ui, 1)
+        ui.editor.undo()
+        self.assertEqual([c.start for c in ui.candidates if c.literal == "样件核对"], [second.start])
+        ui.editor.redo()
+        check(ui, 1)
+        raw = ui.editor.model.raw
+        self.assertTrue(ui.switch_module("notes"))
+        self.assertFalse(ui.candidates)
+        self.assertTrue(ui.switch_module("default-module"))
+        check(ui, 1)
+        self.assertTrue(ui.flush())
+        popup.close()
+
+        reopened = self.open()
+        reopened.composition_button.click()
+        ui = reopened.composition
+        self.assertEqual(ui.editor.model.raw, raw)
+        check(ui, 1)
+        ui.editor.select_offsets(first.end + 1)
+        QTest.keyClicks(ui.editor, "2")
+        self.assertEqual([c.literal for c in ui.candidates], ["X进度", "样件核对2", "样件核对"])
+
+    def test_return_after_paste_keeps_candidates_and_visible_underlines(self):
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        ui.editor.apply(Document.from_raw(""))
+        raw = "- 日期：20310408\r\n  - 进度：样件待检、待复核"
+        mime = QMimeData()
+        mime.setText(raw)
+        expected = ["日期", "进度", "样件待检", "待复核"]
+
+        def check(literals):
+            self.assertEqual([candidate.literal for candidate in ui.candidates], literals)
+            self.assertEqual([selection.cursor.selectedText() for selection in ui.editor.extraSelections()], literals)
+
+        ui.editor.insertFromMimeData(mime)
+        check(expected)
+        QTest.keyClick(ui.editor, Qt.Key_Return)
+        self.assertTrue(ui.editor.model.text.endswith("\n  - "))
+        check(expected)
+
+        ui.editor.select_offsets(len(ui.editor.model.text) - 4, len(ui.editor.model.text))
+        ui.editor.insertFromMimeData(mime)
+        check(expected * 2)
+        QTest.keyClick(ui.editor, Qt.Key_Return)
+        check(expected * 2)
+        QTest.keyClicks(ui.editor, "note")
+        check(expected * 2)
+
+    def test_consecutive_pastes_keep_previous_candidates_in_both_module_types(self):
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        for reload in (False, True):
+            with self.subTest(reload=reload):
+                if reload:
+                    self.assertTrue(ui.open_reload("- 概览\n"))
+                else:
+                    ui.editor.apply(Document.from_raw(""))
+                mime = QMimeData()
+                for text, expected in (
+                    ("- 阶段：试制\n", ["阶段", "试制"]),
+                    ("- 样件：待校验\n", ["阶段", "试制", "样件", "待校验"]),
+                    ("- 普通说明", ["阶段", "试制", "样件", "待校验"]),
+                ):
+                    mime.setText(text)
+                    ui.editor.select_offsets(len(ui.editor.model.text))
+                    ui.editor.insertFromMimeData(mime)
+                    self.assertEqual([c.literal for c in ui.candidates], expected)
+                    self.assertEqual(len(ui.editor.extraSelections()), len(expected))
+                mime.setText("- 来源：纸面\n")
+                ui.editor.select_offsets(0)
+                ui.editor.insertFromMimeData(mime)
+                self.assertEqual([c.literal for c in ui.candidates],
+                                 ["来源", "纸面", "阶段", "试制", "样件", "待校验"])
+                self.assertEqual([ui.editor.model.text[c.start:c.end] for c in ui.candidates],
+                                 [c.literal for c in ui.candidates])
+
+    def test_establish_reuses_exact_duplicates_but_respects_ignored_copies(self):
+        from unittest.mock import patch
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        raw = "- 详情：样件核对、待整理\n- 进度：样件核对、样件核对\n"
+        self.assertTrue(ui.open_reload(raw))
+        ui.analyze()
+        first, duplicate, ignored = [c for c in ui.candidates if c.literal == "样件核对"]
+        ui.ignore_candidate(ignored)
+        with (patch.object(ui, "pick_group_chips", side_effect=lambda _title, picks: picks[0][2]),
+              patch.object(ui, "confirm_establishment", return_value=True)):
+            ui.establish(first)
+        tokens = ui.editor.model.tokens
+        self.assertEqual([t.start for t in tokens], [first.start, duplicate.start])
+        self.assertEqual(tokens[0].main, tokens[1].main)
+        self.assertEqual([c.literal for c in ui.candidates], ["详情", "待整理", "进度"])
+        self.assertEqual(ui.editor.model.raw, raw)
+        self.assertEqual(self.store.load_draft(ui.session_id)[1].tokens, tokens)
+        self.assertEqual(self.store.library_path.read_bytes().count("样件核对".encode()), 1)
+        ui.editor.undo()
+        self.assertFalse(ui.editor.model.tokens)
+
     def test_establish_new_word_keeps_other_candidates_and_repaste_reuses_it(self):
         from unittest.mock import patch
         from PySide6.QtCore import QMimeData
@@ -1272,6 +1451,7 @@ class CompositionPopupTests(unittest.TestCase):
         self.assertEqual([item.start for item in ui.candidates], [first.start, second.start, third.start])
         self.assertEqual(ui.editor.model.raw, raw)
         self.assertFalse(self.store.library_path.exists())
+        self.assertTrue(ui.flush())
         self.assertEqual(self.store.get("ignored_candidates"), [])
 
     def test_cross_group_selection_refreshes_real_roles_and_undo(self):
