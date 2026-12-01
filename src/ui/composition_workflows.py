@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 
-from PySide6.QtCore import QObject, QPoint, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QPoint, QRunnable, QSize, Qt, QThreadPool, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QCursor, QDesktopServices, QKeySequence, QShortcut, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from core.composition.backups import Backups
 from core.composition.document import Choice, Document, Token, new_id, project, qt_offset
 from core.composition.groups import Catalog, Group, Module, Option, replace_main
-from core.composition.recognition import Recognizer
+from core.composition.recognition import Recognizer, attach_certain
 from core.composition.store import CompositionStorageError
 from core.composition.structure import clean_template_output, dimension_status, field_spans, outline_tree, template_fragment
 from ui.composition_editor import EditorState
@@ -33,13 +33,14 @@ class AnalysisSignals(QObject):
 
 
 class AnalysisJob(QRunnable):
-    def __init__(self, key, recognizer, model, bounds):
+    def __init__(self, key, recognizer, model, *, structured):
         super().__init__()
-        self.key, self.recognizer, self.model, self.bounds = key, recognizer, model, bounds
+        self.key, self.recognizer, self.model = key, recognizer, model
+        self.structured = structured
         self.signals = AnalysisSignals()
 
     def run(self):
-        self.signals.finished.emit(self.key, self.recognizer.scan(self.model, self.bounds))
+        self.signals.finished.emit(self.key, self.recognizer.scan(self.model, structured=self.structured))
 
 
 class HoverScope(QPushButton):
@@ -149,6 +150,7 @@ class Workflows:
         self.analysis_pending = None
         self.backup_timer = QTimer(self, interval=900_000)
         self.backup_timer.timeout.connect(self.auto_backup)
+        self.editor.prepare_recognized_paste = self.prepare_recognized_paste
         self.editor.pasted.connect(self.analyze_after_paste)
         self.editor.selectionChanged.connect(self.selection_updated)
         self.indicator_timer = self.timer(0, self.refresh_indicators)
@@ -159,6 +161,10 @@ class Workflows:
         self.indicators = []
 
     def load_settings(self):
+        size = self.store.get("token_panel_size")
+        self.panel.preferred_size = (QSize(*size) if isinstance(size, list) and len(size) == 2
+                                     and all(type(value) is int and 0 < value <= 65535 for value in size)
+                                     else None)
         self.group_favorites = self.store.get("group_favorites", {})
         ignored = self.store.get("ignored_candidates", [])
         self.ignored = {tuple(item) for item in ignored if isinstance(item, list) and len(item) == 4}
@@ -714,10 +720,7 @@ class Workflows:
         identity = "reload-" + new_id()
         try:
             model = Document.from_raw(raw)
-            for candidate in self.get_recognizer().scan(model):
-                if candidate.certain:
-                    model = model.attach(candidate.interpretations[0].token(
-                        candidate.start, candidate.end, candidate.literal))
+            model = self.restore_recognized_words(model)
             source = self.catalog.module()
             base = datetime.now().strftime("回载 · %Y%m%d")
             names = {module.name for module in self.catalog.modules}
@@ -750,25 +753,53 @@ class Workflows:
         self._annotated_model, self._annotated_session = model, self.session_id
         lost = (previous is not None and previous is not model and old_session == self.session_id
                 and bool({token.id for token in previous.tokens} - {token.id for token in model.tokens}))
+        same_text_edit = (previous is not None and previous is not model
+                          and old_session == self.session_id and previous.text == model.text)
         self.analysis_key += 1
         self.analysis_pending = None
         self.analysis_timer.stop()
-        self.candidates = ()
+        remaining = []
+        if same_text_edit:
+            tokens = iter(model.tokens)
+            token = next(tokens, None)
+            for candidate in self.candidates:
+                while token and token.end <= candidate.start:
+                    token = next(tokens, None)
+                if not token or candidate.end <= token.start:
+                    remaining.append(candidate)
+        self.candidates = tuple(remaining)
         if getattr(self, "candidate_dialog", None):
             self.candidate_dialog.close()
         self.paint_candidates()
-        if self.detect and (self.session_id.startswith("reload-") or lost):
+        if self.detect and (lost or not same_text_edit and self.session_id.startswith("reload-")):
             self.analysis_timer.start()
         if self.editor.model is not getattr(self, "indicator_document", None):
             self.indicator_document = self.editor.model
             self.refresh_indicators()
 
+    def prepare_recognized_paste(self, model, start, stop):
+        return self.restore_recognized_words(model, (start, stop), respect_ignored=True)
+
+    def restore_recognized_words(self, model, bounds=None, *, respect_ignored=False):
+        candidates = tuple(c for c in self.get_recognizer().scan(model, bounds, structured=True)
+                           if not respect_ignored or self.candidate_key(c, model) not in self.ignored)
+        unassigned = {c.literal for c in candidates if c.unassigned_main}
+        plain = set()
+        if unassigned:
+            for entry in self.manager.word_blocks:
+                if entry.get("is_clipboard") or entry.get("exclude_parent") or self.panel.complex_library_entry(entry):
+                    continue
+                if (label := self.entry_text(entry)) in unassigned:
+                    plain.add(label)
+        return attach_certain(model, candidates, plain_words=plain)
+
     def analyze_after_paste(self, start, stop, recognize):
-        if self.detect and recognize:
-            self.analyze((start, stop))
+        if recognize:
+            if start < stop:
+                self.analyze((start, stop))
         elif not recognize and self.session_id.startswith("reload-"):
             self.ignored.update(self.candidate_key(item) for item in
-                                self.get_recognizer().scan(self.editor.model, (start, stop)))
+                                self.get_recognizer().scan(self.editor.model, (start, stop), structured=True))
             self.persist_ignored_candidates()
 
     def get_recognizer(self):
@@ -777,15 +808,21 @@ class Workflows:
             self.recognizer_catalog = self.catalog
         return self.recognizer
 
-    def analyze(self, bounds=None, *, explicit=False):
+    def analyze(self, bounds=None, *, explicit=False, contained=False):
         if self.editor.composing:
             return
         model, recognizer = self.editor.model, self.get_recognizer()
         self.analysis_key += 1
         if bounds is not None:
+            # A deferred full scan uses the passive rules and must not replace
+            # candidates just found by the more detailed selection scan.
+            self.analysis_timer.stop()
+            self.analysis_pending = None
             start, end = bounds
             span = (model.nodes[model.line_index(start)].start, model.line_bounds(model.line_index(end))[1])
-            candidates = tuple(c for c in recognizer.scan(model, span) if c.start < end and c.end > start)
+            candidates = tuple(c for c in recognizer.scan(model, span, structured=True)
+                               if (start <= c.start and c.end <= end if contained
+                                   else c.start < end and c.end > start))
             if explicit:
                 removed = self.ignored.intersection(self.candidate_key(c) for c in candidates)
                 if removed:
@@ -795,12 +832,13 @@ class Workflows:
             self.accept_analysis(self.analysis_key, sorted((*unaffected, *candidates), key=lambda c: c.start))
             if explicit and not candidates:
                 self.report("选区内没有可识别的组合词")
-            return
+            return candidates
+        structured = self.session_id.startswith("reload-")
         if len(model.text) < 30_000:
             self.analysis_pending = None
-            self.accept_analysis(self.analysis_key, recognizer.scan(model, bounds))
+            self.accept_analysis(self.analysis_key, recognizer.scan(model, structured=structured))
             return
-        job = AnalysisJob(self.analysis_key, recognizer, model, bounds)
+        job = AnalysisJob(self.analysis_key, recognizer, model, structured=structured)
         if self.analysis_active is None:
             self.submit_analysis(job)
         else:
@@ -1008,8 +1046,8 @@ class Workflows:
         group = self.catalog.group(value.group_id)
         return value.text + (" · " + group.name if group else " · 未归组")
 
-    def candidate_key(self, candidate):
-        model = self.editor.model
+    def candidate_key(self, candidate, model=None):
+        model = self.editor.model if model is None else model
         node = model.nodes[model.line_index(candidate.start)]
         return self.session_id, node.id, candidate.start - node.start, candidate.literal
 
@@ -1025,6 +1063,8 @@ class Workflows:
 
     def establish(self, candidate, chosen=None):
         document = self.editor.model
+        active_session = self.session_id
+        pending = {(c.start, c.end) for c in self.candidates if c != candidate}
         if document.text[candidate.start:candidate.end] != candidate.literal:
             return
         alternatives = candidate.interpretations
@@ -1045,6 +1085,11 @@ class Workflows:
                     if not self.save_catalog(catalog, words=words, draft_update=(attached, candidate.end)):
                         return
                 self.editor.apply(attached, candidate.end)
+                if pending and active_session == self.session_id and self.editor.model.text == document.text:
+                    span = min(start for start, _ in pending), max(end for _, end in pending)
+                    remaining = self.get_recognizer().scan(self.editor.model, span, structured=True)
+                    self.analysis_timer.stop()
+                    self.accept_analysis(self.analysis_key, (c for c in remaining if (c.start, c.end) in pending))
             except ValueError:
                 self.report("候选范围已经变化")
 

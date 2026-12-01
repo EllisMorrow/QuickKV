@@ -3,13 +3,14 @@
 
 from dataclasses import replace
 from datetime import datetime
+from html import escape
 
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QDrag, QFont, QTextLayout
+from PySide6.QtGui import QColor, QCursor, QDrag, QFont, QTextLayout
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QLayout, QLineEdit,
     QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea, QSizePolicy, QToolButton,
-    QVBoxLayout, QWidget, QTextBrowser, QStyledItemDelegate, QStyle, QStyleOptionViewItem,
+    QVBoxLayout, QWidget, QTextBrowser, QStyledItemDelegate, QStyle, QStyleOptionViewItem, QToolTip,
 )
 
 from core.composition.document import Choice, new_id
@@ -17,6 +18,46 @@ from core.composition.groups import Group, Numeric, Option, choose_modifier, rep
 
 
 SOURCE_ROLE = Qt.UserRole + 1
+
+
+class CandidateList(QListWidget):
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
+        self.tip_timer = QTimer(self, interval=220, singleShot=True)
+        self.tip_timer.timeout.connect(self.show_full_item)
+        self.itemEntered.connect(self.restart_tip)
+
+    def restart_tip(self, _item):
+        QToolTip.hideText()
+        self.tip_timer.start()
+
+    def viewportEvent(self, event):
+        if event.type() == QEvent.ToolTip:
+            return True
+        if event.type() == QEvent.Leave and hasattr(self, "tip_timer"):
+            self.tip_timer.stop()
+            QToolTip.hideText()
+        return super().viewportEvent(event)
+
+    def show_full_item(self):
+        viewport = self.viewport()
+        point = viewport.mapFromGlobal(QCursor.pos())
+        item = self.itemAt(point) if viewport.rect().contains(point) else None
+        if not item or not self.isVisible():
+            return
+        full = "\n".join(dict.fromkeys(filter(None, (item.data(SOURCE_ROLE), item.text(), item.toolTip()))))
+        if full:
+            content = escape(full).replace("\n", "<br>")
+            QToolTip.showText(QCursor.pos(), f'<div style="white-space:pre-wrap; max-width:560px">{content}</div>',
+                              viewport, self.visualItemRect(item), 600_000)
+
+    def hideEvent(self, event):
+        self.tip_timer.stop()
+        if QToolTip.isVisible() and self.underMouse():
+            QToolTip.hideText()
+        super().hideEvent(event)
 
 
 class CandidateDelegate(QStyledItemDelegate):
@@ -231,6 +272,11 @@ class CompositionPanel(QFrame):
         self.anchor = None
         self.positions = {}
         self.workspace = workspace
+        self.setMouseTracking(True)
+        self.resize_drag = None
+        self.preferred_size = None
+        self.size_save_timer = QTimer(self, interval=250, singleShot=True)
+        self.size_save_timer.timeout.connect(self.save_preferred_size)
         self.setObjectName("compositionPanel")
         self.setFrameShape(QFrame.StyledPanel)
         self.setFocusPolicy(Qt.ClickFocus)
@@ -353,6 +399,8 @@ class CompositionPanel(QFrame):
         super().resizeEvent(event)
         if self.token:
             self.update_summary()
+        if self.resize_drag and self.mode in ("main", "prefixes", "suffixes"):
+            self.size_search_results()
 
     def set_mode(self, mode, focus=False):
         if mode in ("main", "prefixes", "suffixes"):
@@ -385,7 +433,60 @@ class CompositionPanel(QFrame):
 
     def mousePressEvent(self, event):
         self.locked = True
+        edges = self.resize_edges(event.position().toPoint())
+        if event.button() == Qt.LeftButton and edges:
+            self.resize_drag = (edges, self.geometry(), event.globalPosition().toPoint())
+            event.accept()
+            return
         super().mousePressEvent(event)
+
+    def resize_edges(self, point):
+        x, y = point.x(), point.y()
+        horizontal = -1 if x < 6 else (1 if x >= self.width() - 6 else 0)
+        vertical = -1 if y < 6 else (1 if y >= self.height() - 6 else 0)
+        return (horizontal, vertical) if horizontal or vertical else None
+
+    def mouseMoveEvent(self, event):
+        edges = self.resize_edges(event.position().toPoint())
+        if self.resize_drag:
+            (horizontal, vertical), original, origin = self.resize_drag
+            delta = event.globalPosition().toPoint() - origin
+            area = self.screen().availableGeometry()
+            geometry = QRect(original)
+            minimum_width = max(335, self.minimumSizeHint().width())
+            minimum_height = self.header.sizeHint().height() + (85 if self.mode else 16)
+            if horizontal < 0:
+                geometry.setLeft(max(area.left(), min(original.left() + delta.x(), original.right() - minimum_width + 1)))
+            elif horizontal > 0:
+                geometry.setRight(min(area.right(), max(original.right() + delta.x(), original.left() + minimum_width - 1)))
+            if vertical < 0:
+                geometry.setTop(max(area.top(), min(original.top() + delta.y(), original.bottom() - minimum_height + 1)))
+            elif vertical > 0:
+                geometry.setBottom(min(area.bottom(), max(original.bottom() + delta.y(), original.top() + minimum_height - 1)))
+            self.preferred_size = geometry.size()
+            self.setGeometry(geometry)
+            self.size_save_timer.start()
+        elif edges:
+            horizontal, vertical = edges
+            if horizontal and vertical:
+                self.setCursor(Qt.SizeFDiagCursor if horizontal == vertical else Qt.SizeBDiagCursor)
+            else:
+                self.setCursor(Qt.SizeHorCursor if horizontal else Qt.SizeVerCursor)
+        else:
+            self.unsetCursor()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self.resize_drag and event.button() == Qt.LeftButton:
+            self.resize_drag = None
+            if self.size_save_timer.isActive():
+                self.size_save_timer.stop()
+                self.save_preferred_size()
+        super().mouseReleaseEvent(event)
+
+    def save_preferred_size(self):
+        if self.preferred_size:
+            self.workspace.save_record("token_panel_size", [self.preferred_size.width(), self.preferred_size.height()])
 
     def eventFilter(self, watched, event):
         if (getattr(self, "all_groups_open", False) and event.type() == QEvent.MouseButtonPress
@@ -482,6 +583,14 @@ class CompositionPanel(QFrame):
         widget.setMaximumHeight(min(rows, max(1, widget.count())) * row + 6)
         widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
+    def size_search_results(self):
+        size = self.preferred_size
+        rows = 6
+        if size:
+            row = max(1, self.results.fontMetrics().height() + 8, self.results.sizeHintForRow(0))
+            rows = max(2, (self.height() - self.header.sizeHint().height() - 125) // row)
+        self.size_list(self.results, rows)
+
     def text_label(self, text, layout=None):
         label = QLabel(text)
         label.setTextFormat(Qt.PlainText)
@@ -526,7 +635,7 @@ class CompositionPanel(QFrame):
         self.query.setClearButtonEnabled(True)
         self.query.installEventFilter(self)
         self.body_layout.addWidget(self.query)
-        self.results = QListWidget()
+        self.results = CandidateList()
         self.results.setItemDelegate(CandidateDelegate(self.results))
         self.empty_results = self.text_label("输入关键词，或选择词组")
         self.results.installEventFilter(self)
@@ -902,7 +1011,7 @@ class CompositionPanel(QFrame):
         self.empty_results.setVisible(not self.results.count() and self.mode == "main" and not self.all_groups_open)
         self.lookup_button.setVisible(any(self.results.item(i).data(Qt.UserRole)[0] == "entry"
                                           for i in range(self.results.count())))
-        self.size_list(self.results, 6)
+        self.size_search_results()
         self.preview_candidate(self.results.currentItem())
         self.remeasure()
 

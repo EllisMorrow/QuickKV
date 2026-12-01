@@ -364,7 +364,7 @@ class CompositionPopupTests(unittest.TestCase):
         self.assertTrue(ui.save_catalog(ui.catalog.replace_group(coating).replace_group(handling).replace_group(action)))
         self.assertTrue(ui.open_reload(raw))
         ui.analyze()
-        self.assertFalse(ui.candidates)
+        self.assertEqual([candidate.literal for candidate in ui.candidates], ["Object"])
         self.assertEqual(len(ui.editor.model.tokens), 1)
         frozen = ui.editor.model.tokens
         self.assertTrue(ui.save_catalog(ui.catalog.replace_group(replace(coating, name="Surface"))))
@@ -760,7 +760,7 @@ class CompositionPopupTests(unittest.TestCase):
         raw = "- Files\r\n  - ![map](images/draft+review.png), Task: urgent+review+queued\r\n\n"
         self.assertTrue(ui.open_reload(raw))
         ui.analyze()
-        self.assertFalse(ui.candidates)
+        self.assertEqual([candidate.literal for candidate in ui.candidates], ["Task"])
         self.assertEqual(ui.catalog.selected_module, ui.session_id)
         self.assertTrue(ui.catalog.module().name.startswith("回载 · "))
         self.assertFalse(self.store.library_path.exists())
@@ -797,7 +797,8 @@ class CompositionPopupTests(unittest.TestCase):
         raw = "- Entry: morning+calibration+signed\r\n"
         self.assertTrue(ui.open_reload(raw))
         ui.analyze()
-        candidate, = ui.candidates
+        self.assertEqual([item.literal for item in ui.candidates], ["Entry", "morning+calibration+signed"])
+        candidate = ui.candidates[1]
         self.assertFalse(candidate.certain)
         with patch.object(ui, "pick_group_chips", side_effect=lambda _title, choices: choices[0][2]):
             with patch.object(ui, "confirm_establishment", return_value=False):
@@ -889,6 +890,52 @@ class CompositionPopupTests(unittest.TestCase):
         self.assertEqual(observed, ["default-module"])
         self.assertEqual(ui.session_id, "default-module")
         self.assertEqual(self.store.get("active_session"), "default-module")
+
+    def test_clipboard_reload_menu_matches_paste_and_preserves_modules(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QMimeData, QTimer
+        from PySide6.QtGui import QClipboard
+        from PySide6.QtWidgets import QMenu
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        self.manager.word_blocks.append({"parent": "样件点检", "full_content": "- 样件点检"})
+        raw = "- 日期：20310408 时间：20310408091753\r\n  - 进度：样件点检、待复核"
+        mime = QMimeData()
+        mime.setText(raw)
+        ui.editor.apply(Document.from_raw(""), 0)
+        ui.editor.insertFromMimeData(mime)
+
+        def recognition():
+            return ([(t.start, t.end, t.main) for t in ui.editor.model.tokens],
+                    [(c.start, c.end, c.literal) for c in ui.candidates])
+
+        expected = recognition()
+        self.assertEqual([choice.text for _, _, choice in expected[0]], ["20310408", "20310408091753", "样件点检"])
+        self.assertEqual([literal for _, _, literal in expected[1]], ["日期", "时间", "进度", "待复核"])
+        previous = ui.session_id
+        ui.editor.apply(Document.from_raw("原模块草稿"))
+
+        def trigger():
+            menu = self.app.activePopupWidget()
+            if isinstance(menu, QMenu):
+                action = next(action for action in menu.actions() if action.text() == "从剪贴板回载并新建模块")
+                menu.close()
+                action.trigger()
+
+        with patch.object(QClipboard, "text", return_value=raw):
+            QTimer.singleShot(25, trigger)
+            QTest.mouseClick(ui.reload_button, Qt.LeftButton)
+        self.assertTrue(ui.session_id.startswith("reload-"))
+        self.assertEqual(self.store.get("active_session"), ui.session_id)
+        QTest.qWait(220)
+        self.assertEqual(recognition(), expected)
+        self.assertEqual(len(ui.editor.extraSelections()), len(expected[1]))
+        self.assertEqual(ui.editor.model.raw, raw)
+        self.assertEqual(self.store.load_draft(ui.session_id)[1].raw, raw)
+        self.assertEqual(self.store.load_draft(previous)[1].raw, "原模块草稿")
+        self.assertFalse(self.store.library_path.exists())
 
     def test_clean_clipboard_menu_discovers_unknown_unlabeled_outline_and_clicks_it(self):
         from unittest.mock import patch
@@ -1019,6 +1066,182 @@ class CompositionPopupTests(unittest.TestCase):
         self.assertTrue(ui.panel.all_groups_open)
         self.assertEqual(ui.catalog.module().groups, ("task", "priority"))
         self.assertEqual(self.store.get("group_favorites"), {"main": ["priority"]})
+
+    def test_three_editor_actions_share_structured_field_ranges(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QMimeData, QTimer
+        from PySide6.QtWidgets import QMenu
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        raw = "- ![样图](assets/示例.png) 日期：20310408 进度:待校验、待整理"
+        literals = ["日期", "20310408", "进度", "待校验", "待整理"]
+        mime = QMimeData()
+        mime.setText(raw)
+
+        def invoke(name, *, pasted=False):
+            invoked = []
+
+            def trigger():
+                menu = QApplication.activePopupWidget()
+                if isinstance(menu, QMenu):
+                    action = next((action for action in menu.actions() if action.text() == name), None)
+                    menu.close()
+                    if action:
+                        action.trigger()
+                        invoked.append(True)
+
+            QTimer.singleShot(25, trigger)
+            position = min(ui.editor.offsets())
+            ui.context(ui.editor.viewport().mapToGlobal(ui.editor.cursorRect().bottomLeft()), position)
+            self.assertEqual(invoked, [True], name)
+            expected = [value for value in literals if not pasted or value != "20310408"]
+            self.assertEqual([c.literal for c in ui.candidates], expected, name)
+            self.assertEqual(len(ui.editor.extraSelections()), len(expected), name)
+            self.assertEqual(ui.editor.model.raw, raw, name)
+            self.assertEqual([token.literal for token in ui.editor.model.tokens],
+                             ["20310408"] if pasted else [])
+
+        ui.editor.apply(Document.from_raw(""), 0)
+        with patch.object(ui.editor, "paste", lambda: ui.editor.insertFromMimeData(mime)):
+            invoke("粘贴并识别", pasted=True)
+        ui.editor.apply(Document.from_raw(raw), len(raw))
+        for name in ("识别选区", "将选区建立为组合词"):
+            ui.candidates = ()
+            ui.editor.select_offsets(0, len(raw))
+            invoke(name)
+        self.assertFalse(ui.panel.isVisible())
+        self.assertFalse(self.store.library_path.exists())
+        timestamp = ui.candidates[1]
+        ui.establish(timestamp)
+        token, = ui.editor.model.tokens
+        self.assertEqual((token.literal, token.main.group_id), ("20310408", TIMESTAMP_ID))
+        self.assertEqual([c.literal for c in ui.candidates], ["日期", "进度", "待校验", "待整理"])
+        self.assertEqual(ui.editor.model.raw, raw)
+
+    def test_establish_new_word_keeps_other_candidates_and_repaste_reuses_it(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        self.assertTrue(ui.open_reload("- 概览\n"))
+        initial = ui.editor.model.raw
+        stop = len(ui.editor.model.text)
+        raw = "- 进度：样件待检、复核人待定"
+        mime = QMimeData()
+        mime.setText(raw)
+        ui.editor.select_offsets(stop)
+        ui.editor.insertFromMimeData(mime)
+        QTest.qWait(210)
+        self.assertEqual([c.literal for c in ui.candidates], ["进度", "样件待检", "复核人待定"])
+
+        target = ui.candidates[1]
+        ui.activate_candidate(target.start)
+        dialog = ui.candidate_dialog
+        with (patch.object(ui, "pick_group_chips", side_effect=lambda _title, picks: picks[0][2]),
+              patch.object(ui, "confirm_establishment", return_value=True)):
+            next(b for b in dialog.findChildren(QPushButton) if b.text() == "建立组合词").click()
+        token, = ui.editor.model.tokens
+        self.assertEqual(token.literal, "样件待检")
+        self.assertEqual([c.literal for c in ui.candidates], ["进度", "复核人待定"])
+        self.assertEqual(len(ui.editor.extraSelections()), 2)
+        original_library = self.store.library_path.read_bytes()
+
+        ui.editor.select_offsets(stop, len(ui.editor.model.text))
+        ui.editor.replace_selection("")
+        ui.editor.insertFromMimeData(mime)
+        restored, = ui.editor.model.tokens
+        self.assertEqual(restored.main, token.main)
+        self.assertEqual([c.literal for c in ui.candidates], ["进度", "复核人待定"])
+        self.assertEqual(ui.editor.model.raw, initial + raw)
+        self.assertEqual(self.store.library_path.read_bytes(), original_library)
+        ui.editor.undo()
+        self.assertEqual(ui.editor.model.raw, initial)
+        self.assertFalse(ui.editor.model.tokens)
+        ui.editor.redo()
+        self.assertEqual(ui.editor.model.tokens[0].main, token.main)
+
+    def test_paste_reuses_exact_library_words_but_keeps_ambiguous_and_complex_candidates(self):
+        from PySide6.QtCore import QMimeData
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        extra_group = Group("Duplicates", "duplicate", options=(Option("review", "shared-review"),))
+        self.assertTrue(ui.save_catalog(ui.catalog.replace_group(extra_group)))
+        self.manager.word_blocks = [
+            {"parent": "设备点检", "full_content": "- 设备点检"},
+            {"parent": "班次记录", "full_content": "- 班次记录\n  - 检查项"},
+            {"parent": "临时标记", "full_content": "临时标记", "is_clipboard": True},
+        ]
+        raw = "- 字段：设备点检、review、班次记录、临时标记、archive"
+        mime = QMimeData()
+        mime.setText(raw)
+        ui.editor.apply(Document.from_raw(""), 0)
+        ui.editor.insertFromMimeData(mime)
+        self.assertEqual([(t.literal, t.main.group_id) for t in ui.editor.model.tokens],
+                         [("设备点检", ""), ("archive", "task")])
+        self.assertEqual([c.literal for c in ui.candidates], ["字段", "review", "班次记录", "临时标记"])
+        self.assertEqual(len(ui.candidates[1].interpretations), 2)
+        self.assertEqual(ui.editor.model.raw, raw)
+        self.assertFalse(self.store.library_path.exists())
+
+    def test_search_panel_remembers_edge_resize_and_previews_full_result(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import QPoint, QPointF
+        from PySide6.QtGui import QMouseEvent
+
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        ui.lookup()
+        panel = ui.panel
+        panel.query.setText("虚构检索标签" * 12)
+        self.app.processEvents()
+        start = panel.size()
+        for kind, button, buttons, extra in (
+            (QEvent.MouseButtonPress, Qt.LeftButton, Qt.LeftButton, QPoint()),
+            (QEvent.MouseMove, Qt.NoButton, Qt.LeftButton, QPoint(65, 45)),
+            (QEvent.MouseButtonRelease, Qt.LeftButton, Qt.NoButton, QPoint(65, 45)),
+        ):
+            if kind == QEvent.MouseButtonPress:
+                local = QPoint(panel.width() - 2, panel.height() - 2)
+                global_pos = panel.mapToGlobal(local)
+            event = QMouseEvent(kind, QPointF(local + extra), QPointF(global_pos + extra),
+                                button, buttons, Qt.NoModifier)
+            QApplication.sendEvent(panel, event)
+        self.assertGreater(panel.width(), start.width())
+        self.assertGreater(panel.height(), start.height())
+        stored = [panel.width(), panel.height()]
+        self.assertEqual(ui.store.get("token_panel_size"), stored)
+        ui.dismiss_panel()
+        panel.preferred_size = None
+        ui.load_settings()
+        ui.lookup()
+        panel.query.setText("虚构检索标签" * 12)
+        self.app.processEvents()
+        self.assertEqual([panel.width(), panel.height()], stored)
+        results = panel.results
+        item = results.item(0)
+        results.scrollToItem(item)
+        visible = results.visualItemRect(item).intersected(results.viewport().rect())
+        self.assertFalse(visible.isEmpty())
+        self.assertIs(results.itemAt(visible.center()), item)
+        point = results.viewport().mapToGlobal(visible.center())
+        with (patch("ui.composition_panel.QCursor.pos", return_value=point),
+              patch("ui.composition_panel.QToolTip.showText") as show_tip):
+            results.itemEntered.emit(item)
+            self.assertTrue(results.tip_timer.isActive())
+            self.assertLessEqual(results.tip_timer.interval(), 250)
+            results.tip_timer.stop()
+            results.tip_timer.timeout.emit()
+            show_tip.assert_called_once()
+            _, content, _, _, duration = show_tip.call_args.args
+            self.assertIn(item.text(), content)
+            self.assertGreater(duration, 30_000)
 
     def test_ignore_one_duplicate_and_reidentify_partial_selection_via_editor_menu(self):
         from PySide6.QtCore import QTimer
@@ -1258,6 +1481,34 @@ class CompositionPopupTests(unittest.TestCase):
 
 
 class CompositionRulesTests(unittest.TestCase):
+    def test_natural_field_boundaries_and_list_markers(self):
+        recognizer = Recognizer(example_catalog())
+        for marker in ("- ", "  + ", "\t*\t", "3. ", "  - [x] "):
+            for separator in (" ", "\t", ",", "，", "。", ";", "；", "?", "！", "]", ">"):
+                with self.subTest(marker=marker, separator=separator):
+                    model = Document.from_raw(f"{marker}进度:待核对、已归档{separator}评分：3.14")
+                    self.assertEqual([c.literal for c in recognizer.scan(model, structured=True)],
+                                     ["进度", "待核对", "已归档", "评分", "3.14"])
+
+    def test_structured_fields_keep_exact_ranges_and_markdown(self):
+        raw = ("- 🧪日期： 20310408 时间:20310408091753\r\n"
+               "\t* ![标记](assets/字段：内容.png) 状态：待核对、已记录 备注文本，"
+               "评分:3.14。附注:[[纸面样张]]\n"
+               "  + （隐藏:不处理） 属性::忽略 `代码:忽略` URL:https://example.test/a\n")
+        model = Document.from_raw(raw)
+        found = Recognizer(example_catalog()).scan(model, structured=True)
+        self.assertEqual([c.literal for c in found], [
+            "日期", "20310408", "时间", "20310408091753", "状态", "待核对", "已记录",
+            "评分", "3.14", "附注", "纸面样张",
+        ])
+        self.assertEqual([model.text[c.start:c.end] for c in found], [c.literal for c in found])
+        for candidate in (found[1], found[3]):
+            self.assertEqual(candidate.interpretations[0].main.group_id, TIMESTAMP_ID)
+        self.assertEqual(model.raw, raw)
+        blank = Document.from_raw("- 说明：  时间: 09:17")
+        self.assertEqual([c.literal for c in Recognizer(example_catalog()).scan(blank, structured=True)],
+                         ["时间", "09:17"])
+
     def test_multiple_outline_fields_without_commas_keep_separate_source_spans(self):
         raw = "- Action: 晨检+标定 Status: 审签+归档\r\n"
         model = Document.from_raw(raw)

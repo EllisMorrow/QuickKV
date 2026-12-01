@@ -46,6 +46,7 @@ class CompositionEditor(QPlainTextEdit):
         self._has_folding = False
         self.composing = False
         self.recognize_paste = True
+        self.prepare_recognized_paste = None
         self.document().contentsChange.connect(self._accept_native_change)
         self.update_tab_distance()
 
@@ -236,9 +237,14 @@ class CompositionEditor(QPlainTextEdit):
 
     def insertFromMimeData(self, mime):
         if mime.hasText():
-            first = min(self.offsets())
-            self.replace_selection(mime.text())
-            self.pasted.emit(first, first + len(project(mime.text())), self.recognize_paste)
+            first, last = sorted(self.offsets())
+            raw = mime.text()
+            stop = first + len(project(raw))
+            updated = self.model.splice(first, last, raw)
+            if self.recognize_paste and self.prepare_recognized_paste:
+                updated = self.prepare_recognized_paste(updated, first, stop)
+            self.apply(updated, stop)
+            self.pasted.emit(first, stop, self.recognize_paste)
 
     def paste_with_recognition(self):
         previous = self.recognize_paste

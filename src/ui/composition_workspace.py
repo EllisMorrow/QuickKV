@@ -3,6 +3,7 @@
 
 from dataclasses import replace
 import hashlib
+import re
 
 from PySide6.QtCore import QEvent, QPoint, QTimer, Qt, Signal
 from PySide6.QtGui import QTextCursor
@@ -12,8 +13,10 @@ from PySide6.QtWidgets import (
 )
 
 from core.continuous_matcher import ContinuousMatcher
+from core.composition.boundaries import OUTLINE_MARKER
 from core.composition.document import Choice, Document, Token, new_id, qt_offset
 from core.composition.groups import Catalog, Option
+from core.composition.recognition import protected_inline
 from core.composition.store import CompositionStorageError, LibraryConflict, STORAGE_ERRORS
 from ui.composition_editor import CompositionEditor, EditorState
 from ui.composition_panel import CompositionPanel, button, fill_list
@@ -371,7 +374,7 @@ class CompositionWorkspace(QWidget, Workflows):
         self.panel.reset()
 
     def position_panel(self):
-        if not self.panel.isVisible() or not self.panel.token:
+        if not self.panel.isVisible() or not self.panel.token or self.panel.resize_drag:
             return
         start = self.panel.token.start
         if start > len(self.editor.model.text):
@@ -394,7 +397,9 @@ class CompositionWorkspace(QWidget, Workflows):
             preferred = 570
         else:
             preferred = 335 if not panel.mode else 445
-        width = min(area.width(), preferred)
+        size = panel.preferred_size
+        width = min(area.width(), max(panel.minimumSizeHint().width(), size.width(),
+                                      445 if panel.mode.startswith("config-") else 335) if size else preferred)
         configuration = panel.mode.startswith("config-") and not panel.compact_config
         measure_width = max(1, width - 30)
         content = panel.body_layout.heightForWidth(measure_width)
@@ -405,6 +410,8 @@ class CompositionWorkspace(QWidget, Workflows):
             chrome += min(48, panel.preview.heightForWidth(measure_width)) + 4
         height = chrome if not panel.mode else max(300 if configuration else 110, chrome + content + 12)
         height = min(height, area.height(), 560 if configuration else 430)
+        if size and panel.mode:
+            height = min(area.height(), max(chrome + 85, 300 if configuration else 0, size.height()))
         if panel.anchor is None or panel.anchor[0] != anchor:
             y = anchor.y()
             if y + min(420, area.height()) > area.bottom() + 1:
@@ -412,7 +419,10 @@ class CompositionWorkspace(QWidget, Workflows):
             panel.anchor = (anchor, y)
         x = max(area.left(), min(anchor.x(), area.right() - width + 1))
         y = min(panel.anchor[1], area.bottom() - height + 1)
+        resized = panel.width() != width or panel.height() != height
         panel.setGeometry(x, max(area.top(), y), width, height)
+        if resized and size and panel.mode in ("main", "prefixes", "suffixes"):
+            panel.size_search_results()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -566,9 +576,27 @@ class CompositionWorkspace(QWidget, Workflows):
             self.panel.open_token(token, mode="main", locked=True, focus=True)
             return
         literal = self.editor.model.text[start:end] if attach else ""
-        if "\n" in literal:
-            self.report("组合词须在同一行内")
-            return
+        if attach and literal:
+            if re.fullmatch(r"\s*(?:[-+*>]|\d+[.)])\s*", literal):
+                self.report("请选中要建立的词汇")
+                return
+            marker = OUTLINE_MARKER.match(literal)
+            if ("\n" in literal or ":" in literal or "：" in literal or "、" in literal
+                    or next(protected_inline(literal), None)):
+                self.dismiss_panel()
+                candidates = self.analyze((start, end), explicit=True, contained=True)
+                if candidates and len(candidates) == 1:
+                    self.activate_candidate(candidates[0].start)
+                elif candidates:
+                    self.report(f"找到 {len(candidates)} 项候选，点击下划线逐项建立")
+                return
+            stripped = literal[marker.end():] if marker else literal
+            start += len(literal) - len(stripped) + len(stripped) - len(stripped.lstrip())
+            literal = stripped.strip()
+            end = start + len(literal)
+            if not literal:
+                self.report("请选中要建立的词汇")
+                return
         self.pending_insertion = (self.editor.model, start, end, attach)
         matches = self.matching_group_options(literal) if literal else ()
         owners = {group.id: (group, option) for group, option in matches}

@@ -1,17 +1,17 @@
 
 """Conservative suggestions over original Markdown source positions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import lru_cache
 import re
 
 from core.composition.document import Choice, Token
-from core.composition.boundaries import UNKNOWN_PART, expression_spans
+from core.composition.boundaries import BOUNDARY_CHARS, UNKNOWN_PART, expression_spans
 
 
 FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)?(?:[-+*][ \t]+)?([\x60~]{3,})")
-INLINE = re.compile(r"\\.|\x60+|!\[\[|!?\[|<|\{\{")
+INLINE = re.compile(r"\\.|\x60+|!\[\[|!?\[|<|\{\{|(?:https?|file)://[^\s<>，。；！？、]+", re.IGNORECASE)
 NUMERIC_FORMAT = {"%Y": r"\d{4}", "%y": r"\d{2}", "%m": r"\d{2}", "%d": r"\d{2}",
                   "%H": r"\d{2}", "%M": r"\d{2}", "%S": r"\d{2}"}
 SIMPLE_UNKNOWN = re.compile(r"[^+\s,，、；;。:：]{1,36}$")
@@ -45,6 +45,23 @@ class Candidate:
     def certain(self):
         return len(self.interpretations) == 1 and self.interpretations[0].certain
 
+    @property
+    def unassigned_main(self):
+        if len(self.interpretations) != 1:
+            return False
+        choice = self.interpretations[0]
+        return choice.main == Choice(self.literal) and not (choice.prefixes or choice.suffixes)
+
+
+def attach_certain(document, candidates, *, plain_words=frozenset()):
+    tokens = [c.interpretations[0].token(c.start, c.end, c.literal) for c in candidates
+              if c.certain or (c.unassigned_main and c.literal in plain_words)]
+    if not tokens:
+        return document
+    updated = replace(document, tokens=tuple(sorted((*document.tokens, *tokens), key=lambda token: token.start)))
+    updated.validate()
+    return updated
+
 
 def _balanced(text, start, opener, closer):
     depth = 0
@@ -71,6 +88,8 @@ def protected_inline(text):
         marker = match.group()
         if marker.startswith("\\"):
             pass
+        elif "://" in marker:
+            pass
         elif marker.startswith(chr(96)):
             for closing in re.finditer(r"\x60+", text[end:]):
                 if closing.group() == marker:
@@ -91,6 +110,12 @@ def protected_inline(text):
         else:
             bracket = text.find("[", start, end)
             close = _balanced(text, bracket, "[", "]")
+            if (marker == "[" and text.startswith("[[", start) and close
+                    and text[close-2:close] == "]]"
+                    and text[:start].rstrip(" \t").endswith((":", "：", "、"))
+                    and (close == len(text) or text[close] in BOUNDARY_CHARS + "、\r\n")):
+                pos = close
+                continue
             if close is None:
                 end = len(text)
             elif close < len(text) and text[close] in "([":
@@ -116,7 +141,7 @@ def position_parts(text):
         elif fence and len(set(fence[1])) == 1:
             closing_fence = (fence[1][0], len(fence[1]))
         elif not re.match(r"^\s*\[.+\]:\s*", line) and not (
-                line.startswith(("\t", "    ")) and not re.match(r"^[ \t]*(?:[-+*]|\d+[.)]) +", line)):
+                line.startswith(("\t", "    ")) and not re.match(r"^[ \t]*(?:[-+*]|\d+[.)])[ \t]+", line)):
             visible = position
             while hidden and hidden[0] < end:
                 if visible < hidden[0]:
@@ -283,7 +308,7 @@ class Recognizer:
                 choices.append(Interpretation(main, prefix, suffix, requires_confirmation=True))
         return tuple(choices)
 
-    def scan(self, document, bounds=None):
+    def scan(self, document, bounds=None, *, structured=False):
         results = []
         start, end = bounds or (0, len(document.text))
         existing = iter(document.tokens)
@@ -291,7 +316,7 @@ class Recognizer:
         for line_offset, part in position_parts(document.text):
             if line_offset + len(part) <= start or line_offset >= end:
                 continue
-            for offset, literal, contextual in expression_spans(part):
+            for offset, literal, contextual, field in expression_spans(part, include_keys=structured):
                 position = line_offset + offset
                 limit = position + len(literal)
                 if position < start or limit > end:
@@ -300,7 +325,13 @@ class Recognizer:
                     token = next(existing, None)
                 if token and token.start < limit:
                     continue
-                choices = self.interpret(literal, contextual=contextual)
+                exact = structured and (position, limit) == (start, end)
+                choices = self.interpret(literal, contextual=contextual or exact)
+                if (not choices and structured and field
+                        and (SIMPLE_UNKNOWN.fullmatch(literal) or (len(literal) <= 36 and UNKNOWN_PART.fullmatch(literal)))
+                        and any(c.isalnum() for c in literal)
+                        and not literal.startswith(("/", "\\", "#"))):
+                    choices = (Interpretation(Choice(literal), requires_confirmation=True),)
                 if choices:
                     results.append(Candidate(position, limit, literal, choices))
         return tuple(results)
