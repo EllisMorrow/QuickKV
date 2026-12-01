@@ -544,12 +544,11 @@ class WordManager:
                 log(f"创建剪贴板历史文件失败: {e}")
                 return
 
-        self.clipboard_source = WordSource(CLIPBOARD_HISTORY_FILE)
+        self.clipboard_source = WordSource(CLIPBOARD_HISTORY_FILE, is_clipboard=True)
         # 剪贴板历史按添加顺序（文件中的倒序）显示，所以我们直接逆序
         raw_history = list(reversed(self.clipboard_source.word_blocks))
         self.clipboard_history = []
         for block in raw_history:
-            block['is_clipboard'] = True # 添加标志
             self.clipboard_history.append(self._preprocess_block(block))
         log(f"已加载 {len(self.clipboard_history)} 条剪贴板历史。")
 
@@ -557,7 +556,7 @@ class WordManager:
         """向剪贴板历史中添加新条目"""
         if not self.clipboard_source:
             # 确保 clipboard_source 已被初始化
-            self.clipboard_source = WordSource(CLIPBOARD_HISTORY_FILE)
+            self.clipboard_source = WordSource(CLIPBOARD_HISTORY_FILE, is_clipboard=True)
 
         # 在添加前，重新加载一次，确保拿到最新的历史记录
         self.clipboard_source.load()
@@ -723,7 +722,9 @@ class WordManager:
         # 创建一个临时的 WordSource 对象来处理这种情况
         log(f"在内存中未找到 source，为路径 {path} 创建临时 WordSource 实例。")
         clipboard_norm_path = normalize_library_path(CLIPBOARD_HISTORY_FILE)
-        if norm_search_path in self.active_file_paths or norm_search_path == clipboard_norm_path:
+        if norm_search_path == clipboard_norm_path:
+            return self.clipboard_source or WordSource(path, is_clipboard=True)
+        if norm_search_path in self.active_file_paths:
             new_source = WordSource(path)
             composition_writer = getattr(self, "composition_writer", None)
             if composition_writer is not None and norm_search_path == normalize_library_path(COMPOSITION_LIBRARY):

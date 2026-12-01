@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-> **v2.0.6** 改进候选和忽略状态在移动分支、撤销、重做及复制模块时的恢复。[查看 v2.0.6 更新说明](CHANGELOG.md#206)。
+> **v2.0.7** 加固组合输入备份预览和剪贴板历史，并更新 Windows 包的 Qt 运行库。[查看 v2.0.7 更新说明](CHANGELOG.md#207)。
 
 1. 从 [Releases](https://github.com/EllisMorrow/QuickKV/releases/latest) 下载并解压 Windows 程序，启动 QuickKV，阅读并确认启动声明。
 2. 在需要输入文字的地方按 `Ctrl + Space`，输入关键词或拼音首字母搜索。

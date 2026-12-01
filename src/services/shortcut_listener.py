@@ -111,9 +111,8 @@ class ShortcutListener(QObject):
     def update_shortcuts(self):
         """从词库更新快捷码映射"""
         self.shortcut_map = {}
-        all_blocks = self.word_manager.word_blocks + self.word_manager.clipboard_history
-        for block in all_blocks:
-            if block.get('shortcut_code'):
+        for block in self.word_manager.word_blocks:
+            if block.get('shortcut_code') and not block.get('is_clipboard'):
                 self.shortcut_map[block['shortcut_code'].lower()] = block
         self.sorted_codes = sorted(self.shortcut_map.keys(), key=len, reverse=True)
         longest_code = max((len(code) for code in self.shortcut_map.keys()), default=0)

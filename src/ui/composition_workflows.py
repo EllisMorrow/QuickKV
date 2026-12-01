@@ -2199,9 +2199,8 @@ class Workflows:
             meta, config, library = service.read(path)
             catalog = Catalog.load(config["records"].get("catalog"))
             sources = {o.source for g in catalog.groups for o in g.options if o.source}
-            missing = sum(not Path(source).is_file() for source in sources)
             summary = (f"{meta['name']} · 词组 {len(catalog.groups)} · 模块 {len(catalog.modules)} · "
-                       f"模块正文 {len(config['drafts'])} · 词库 {len(library)} 字节 · 缺少外部来源 {missing}")
+                       f"模块正文 {len(config['drafts'])} · 词库 {len(library)} 字节 · 外部来源引用 {len(sources)}")
             actions = ["恢复配置及专用词库", "恢复配置、专用词库及模块正文", "固定保留", "导出备份", "删除备份"]
             if not config["drafts"]:
                 actions.remove("恢复配置、专用词库及模块正文")

@@ -122,9 +122,31 @@ class ClipboardCaptureSafetyTests(unittest.TestCase):
         self.assertTrue(logs)
         self.assertTrue(all(secret not in message for message in logs))
 
+    def test_clipboard_history_preserves_metadata_text_without_registering_shortcuts(self):
+        from core.word_source import WordSource
+        from services.shortcut_listener import ShortcutListener
+
+        line = "- Example ``k:fixture``"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.md"
+            path.write_text(line, encoding="utf-8")
+            clipboard = WordSource(path, is_clipboard=True).word_blocks[0]
+            library = WordSource(path).word_blocks[0]
+
+        self.assertEqual(clipboard["parent"], line[2:])
+        self.assertTrue(clipboard["is_clipboard"])
+        self.assertIsNone(clipboard["shortcut_code"])
+        self.assertEqual(library["parent"], "Example")
+        self.assertEqual(library["shortcut_code"], "fixture")
+        listener = types.SimpleNamespace(word_manager=types.SimpleNamespace(
+            word_blocks=[library], clipboard_history=[dict(clipboard, shortcut_code="fixture")],
+        ))
+        ShortcutListener.update_shortcuts(listener)
+        self.assertIs(listener.shortcut_map["fixture"], library)
+
     def test_selecting_clipboard_entry_does_not_log_its_text(self):
         module = self._load_controller()
-        secret = "- clipboard-secret-do-not-log"
+        secret = "- clipboard-secret-do-not-log {{今天}}"
         logs = []
         clipboard_block = {
             "full_content": secret,
@@ -136,7 +158,7 @@ class ClipboardCaptureSafetyTests(unittest.TestCase):
         controller = types.SimpleNamespace(
             _find_block_by_full_content=lambda text: clipboard_block,
             _build_output_content=lambda text, block: block["parent"],
-            render_template_output=lambda text: text,
+            render_template_output=mock.Mock(side_effect=AssertionError("Clipboard text is literal")),
             settings=types.SimpleNamespace(
                 transcription_enabled=True,
                 transcription_rules='"clipboard-secret-do-not-log" => "converted"',
@@ -156,7 +178,7 @@ class ClipboardCaptureSafetyTests(unittest.TestCase):
             create=True,
         ) as copy_text:
             module.MainController.on_suggestion_selected(controller, secret)
-        copy_text.assert_called_once_with("converted")
+        copy_text.assert_called_once_with("converted {{今天}}")
 
         self.assertTrue(any("source=clipboard" in message for message in logs))
         self.assertTrue(all(secret not in message for message in logs))

@@ -521,8 +521,10 @@ class MainController(QObject):
         # 重新构建菜单（特别是自动加载菜单）以反映变化
         self.rebuild_auto_library_menu()
         log("--- 全量重载完成 ---")
-    def _find_block_by_full_content(self, text):
-        search_pool = self.word_manager.clipboard_history + self.word_manager.word_blocks
+    def _find_block_by_full_content(self, text, *, include_clipboard=True):
+        search_pool = self.word_manager.word_blocks
+        if include_clipboard:
+            search_pool = self.word_manager.clipboard_history + search_pool
         for block in search_pool:
             if block['full_content'] == text:
                 return block
@@ -548,7 +550,8 @@ class MainController(QObject):
             return None
 
     def expand_continuous_entry(self, block):
-        return self.render_template_output(self._build_output_content(block['full_content'], block))
+        content = self._build_output_content(block['full_content'], block)
+        return content if block.get('is_clipboard') else self.render_template_output(content)
 
     def composition_storage(self):
         if self._composition_store is None:
@@ -722,7 +725,10 @@ class MainController(QObject):
     def on_suggestion_selected(self, text, target_hwnd=None, origin='popup'):
         if getattr(self, "pending_paste_request", None):
             return
-        found_block = self._find_block_by_full_content(text)
+        if origin == 'shortcut':
+            found_block = self._find_block_by_full_content(text, include_clipboard=False)
+        else:
+            found_block = self._find_block_by_full_content(text)
         if found_block and found_block.get('is_clipboard'):
             source_type = 'clipboard'
         elif found_block:
@@ -732,7 +738,9 @@ class MainController(QObject):
         log(f"已选择词条块: source={source_type} utf8_bytes={len(text.encode('utf-8'))}")
         content_to_paste = self._build_output_content(text, found_block)
 
-        rendered_content = self.render_template_output(content_to_paste)
+        rendered_content = content_to_paste
+        if source_type != 'clipboard':
+            rendered_content = self.render_template_output(content_to_paste)
         if rendered_content is None:
             log("模板输出已取消或失败，本次不执行粘贴。")
             return

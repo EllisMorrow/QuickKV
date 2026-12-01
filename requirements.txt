@@ -1,4 +1,4 @@
-PySide6
+PySide6>=6.12.1,<6.13
 pyperclip
 pypinyin
 pypinyin-dict

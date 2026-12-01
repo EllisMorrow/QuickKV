@@ -1864,6 +1864,27 @@ class CompositionRulesTests(unittest.TestCase):
 
 
 class CompositionBackupTests(unittest.TestCase):
+    def test_backup_preview_does_not_probe_archived_source_paths(self):
+        from unittest import mock
+        from ui import composition_workflows
+
+        catalog = SimpleNamespace(
+            groups=[SimpleNamespace(options=[Option("Example", source="example.md")])],
+            modules=[],
+        )
+        service = SimpleNamespace(read=mock.Mock(return_value=(
+            {"name": "Example"}, {"records": {}, "drafts": []}, b"",
+        )))
+        workflows = SimpleNamespace(backup_service=lambda: service)
+        with (
+            mock.patch.object(composition_workflows.Catalog, "load", return_value=catalog),
+            mock.patch.object(Path, "is_file", side_effect=AssertionError("Archive path was probed")),
+            mock.patch.object(composition_workflows.QInputDialog, "getItem", return_value=("", False)) as preview,
+        ):
+            composition_workflows.Workflows.backup_actions(workflows, Path("example.quickkv-backup"))
+        preview.assert_called_once()
+        self.assertIn("外部来源引用 1", preview.call_args.args[2])
+
     def test_valid_hash_with_invalid_domain_data_cannot_restore(self):
         import json
         from zipfile import ZipFile

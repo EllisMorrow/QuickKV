@@ -46,8 +46,9 @@ ALIAS_COMMAND_RE = re.compile(r'^bm\s*[:：](?![:：])\s*(.+)$', re.IGNORECASE)
 
 # --- 词库数据源 ---
 class WordSource:
-    def __init__(self, file_path):
+    def __init__(self, file_path, *, is_clipboard=False):
         self.file_path = file_path
+        self.is_clipboard = is_clipboard
         self.publisher = None
         self.word_blocks = []
         self.source_revision = None
@@ -76,10 +77,12 @@ class WordSource:
                     # --- 新的元命令解析逻辑 ---
                     # 匹配所有 ``...`` 形式的元命令
                     meta_commands_pattern = r'``(.*?)``'
-                    meta_commands = re.findall(meta_commands_pattern, parent_text)
+                    meta_commands = [] if self.is_clipboard else re.findall(meta_commands_pattern, parent_text)
                     
                     # 从原始文本中移除所有元命令，得到纯净的 parent_text
-                    clean_parent_text = re.sub(meta_commands_pattern, '', parent_text).strip()
+                    clean_parent_text = parent_text
+                    if meta_commands:
+                        clean_parent_text = re.sub(meta_commands_pattern, '', parent_text).strip()
 
                     should_exclude = False
                     shortcut_code = None
@@ -113,7 +116,7 @@ class WordSource:
                         'aliases': aliases,
                         'source_path': self.file_path, # 标记来源
                         'source_revision': self.source_revision,
-                        'is_clipboard': False # 默认非剪贴板
+                        'is_clipboard': self.is_clipboard
                     }
                 elif current_block:
                     current_block['raw_lines'].append(line.rstrip())
