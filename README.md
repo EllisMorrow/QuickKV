@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-> **v2.0.5 源码**改进组合输入的键值识别、候选刷新及词元浮窗。[查看 v2.0.5 更新说明](CHANGELOG.md#205)。
+> **v2.0.6** 改进候选和忽略状态在移动分支、撤销、重做及复制模块时的恢复。[查看 v2.0.6 更新说明](CHANGELOG.md#206)。
 
 1. 从 [Releases](https://github.com/EllisMorrow/QuickKV/releases/latest) 下载并解压 Windows 程序，启动 QuickKV，阅读并确认启动声明。
 2. 在需要输入文字的地方按 `Ctrl + Space`，输入关键词或拼音首字母搜索。
