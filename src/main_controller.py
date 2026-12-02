@@ -1702,11 +1702,15 @@ if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
             self.perform_restart()
 
     @Slot()
-    def perform_restart(self):
+    def perform_restart(self, prepare=None):
         """执行重启操作"""
+        if getattr(self, "_restart_scheduled", False):
+            return False
         log("执行重启...")
         if not self._save_settings() or not self.popup.composition.flush():
-            return
+            return False
+        rollback = prepare() if prepare else None
+        self._restart_scheduled = True
         self._cancel_pending_paste()
         self.composition_capture.stop()
         if self.composition_hotkey:
@@ -1718,7 +1722,8 @@ if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
         self.stop_file_observer()
         if self.instance_manager:
             self.instance_manager.release()
-        QTimer.singleShot(100, self._restart_process)
+        QTimer.singleShot(100, lambda: self._restart_process(rollback))
+        return True
 
     def _restore_services_after_failed_restart(self):
         """重启派发失败后恢复本实例的运行态。"""
@@ -1763,7 +1768,7 @@ if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
         log("重启派发失败后未能重新取得单实例所有权，当前实例将退出。")
         return False
 
-    def _restart_process(self):
+    def _restart_process(self, rollback=None):
         """实际的重启进程调用"""
         try:
             log(f"准备重启: sys.executable={sys.executable}, sys.argv={sys.argv}")
@@ -1775,7 +1780,13 @@ if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
             log(f"重启新进程已成功启动。PID={pid}")
             self.app.quit()
         except Exception as e:
+            self._restart_scheduled = False
             log(f"重启失败: {e}")
+            if rollback:
+                try:
+                    rollback()
+                except (OSError, ValueError) as rollback_error:
+                    QMessageBox.warning(None, "资料库选择未能恢复", str(rollback_error))
             if self._restore_ownership_after_failed_restart():
                 self._restore_services_after_failed_restart()
                 QMessageBox.critical(None, "错误", f"应用程序重启失败: {e}")

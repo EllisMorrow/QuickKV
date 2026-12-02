@@ -36,11 +36,11 @@ except ImportError:
     print("警告: 未找到 pypinyin-dict 库，拼音首字母可能不准确。建议安装: pip install pypinyin-dict")
 
 
-from utils.paths import get_base_path, resource_path
+from utils.paths import get_base_path, get_data_root, resource_path
 
 BASE_PATH = get_base_path()
-USER_DATA_DIR = os.path.join(BASE_PATH, "用户数据")
-AUTO_LOAD_DIR = os.path.join(BASE_PATH, "MD词库-需自动载入的请放入")
+USER_DATA_DIR = os.path.join(get_data_root(), "用户数据")
+AUTO_LOAD_DIR = os.path.join(get_data_root(), "MD词库-需自动载入的请放入")
 
 WORD_FILE = os.path.join(AUTO_LOAD_DIR, "词库.md")
 CONFIG_FILE = os.path.join(USER_DATA_DIR, "config.ini")

@@ -402,6 +402,9 @@ class SearchPopup(QWidget):
 
     def toggle_mode(self, mode):
         self.set_input_mode(InputMode.SEARCH if self.input_mode == mode else mode)
+        # A checkable button toggles before clicked, even when a failed save blocks the switch.
+        self.mode_button.setChecked(self.input_mode == InputMode.CONTINUOUS)
+        self.composition_button.setChecked(self.input_mode == InputMode.COMPOSITION)
 
     def set_input_mode(self, mode):
         if self.input_mode == mode:

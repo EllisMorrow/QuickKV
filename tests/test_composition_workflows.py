@@ -103,22 +103,22 @@ class CompositionPopupTests(unittest.TestCase):
                     self.assertIn(fg, pixels)
 
     def test_more_menu_opens_global_group_management_without_editing_draft(self):
-        from PySide6.QtCore import QTimer
+        from unittest.mock import patch
+        from PySide6.QtWidgets import QMenu
         popup = self.open()
         popup.composition_button.click()
         ui = popup.composition
         self.assertFalse(ui.editor.model.tokens)
         original = ui.editor.model
 
-        def trigger():
-            menu = self.app.activePopupWidget()
-            actions = {action.text(): action for action in menu.actions()}
-            menu.close()
-            self.assertNotIn("立即保存草稿", actions)
-            actions["管理词组"].trigger()
+        class ImmediateMenu(QMenu):
+            def exec(menu, _position):
+                actions = {action.text(): action for action in menu.actions()}
+                self.assertNotIn("立即保存草稿", actions)
+                actions["管理词组"].trigger()
 
-        QTimer.singleShot(30, trigger)
-        QTest.mouseClick(ui.more, Qt.LeftButton)
+        with patch("ui.composition_workspace.QMenu", ImmediateMenu):
+            ui.more.click()
         self.assertEqual(ui.panel.mode, "config-global")
         self.assertTrue(ui.panel.groups_button.isChecked())
         self.assertFalse(ui.panel.config.isChecked())
@@ -1595,6 +1595,22 @@ class CompositionPopupTests(unittest.TestCase):
         self.assertIs(popup.input_mode, InputMode.CONTINUOUS)
         self.assertFalse(panel.isVisible())
         self.assertFalse(ui.template_center.isVisible())
+
+    def test_first_title_click_switches_with_pending_composition_edit(self):
+        from unittest.mock import patch
+        popup = self.open()
+        popup.composition_button.click()
+        ui = popup.composition
+        QTest.keyClicks(ui.editor, "- Pending")
+        point = popup.mode_button.mapTo(popup, popup.mode_button.rect().center())
+        with patch.object(ui, "flush", return_value=False):
+            QTest.mouseClick(popup.windowHandle(), Qt.LeftButton, pos=point)
+            self.assertIs(popup.input_mode, InputMode.COMPOSITION)
+            self.assertTrue(popup.composition_button.isChecked())
+            self.assertFalse(popup.mode_button.isChecked())
+        QTest.mouseClick(popup.windowHandle(), Qt.LeftButton, pos=point)
+        self.assertIs(popup.input_mode, InputMode.CONTINUOUS)
+        self.assertEqual(self.store.load_draft(ui.session_id)[1].raw, "- Pending")
 
     def test_fragment_switch_and_close_flush_dirty_body_and_failed_save_keeps_it(self):
         from unittest.mock import patch

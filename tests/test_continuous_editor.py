@@ -65,8 +65,10 @@ class ContinuousEditorTests(unittest.TestCase):
         self.editor.moveCursor(QTextCursor.End)
 
     def type_and_wait(self, text):
+        from PySide6.QtTest import QSignalSpy
+        refreshed = QSignalSpy(self.widget._timer.timeout)
         QTest.keyClicks(self.editor, text)
-        QTest.qWait(self.widget._timer.interval() + 40)
+        self.assertTrue(refreshed.count() or refreshed.wait(1000))
         self.assertFalse(self.widget.candidates.isHidden())
 
     def test_multiple_insertions_tight_viewport_and_undo(self):

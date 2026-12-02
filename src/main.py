@@ -38,6 +38,51 @@ except ImportError:
     print("警告: 未找到 pypinyin-dict 库，拼音首字母可能不准确。建议安装: pip install pypinyin-dict")
 
 
+from pathlib import Path
+
+
+if __name__ == "__main__":
+    from PySide6.QtCore import QStandardPaths
+    from core.data_profiles import DataProfiles, Profile
+    from ui.data_profiles import DataProfilesDialog
+    from utils.paths import get_base_path, set_data_root
+
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+    isolated = os.environ.get("QUICKKV_DATA_ROOT")
+    if isolated is not None:
+        if not Path(isolated).is_absolute():
+            QMessageBox.critical(None, "资料库路径无效", "测试资料目录必须使用绝对路径。")
+            sys.exit(1)
+        profile_manager = None
+        profile = Profile(Path(isolated).resolve(), "隔离运行", "隔离运行")
+    else:
+        profile_base = os.environ.get("QUICKKV_PROFILE_BASE")
+        local = profile_base
+        if local is None:
+            local = QStandardPaths.writableLocation(QStandardPaths.GenericDataLocation)
+        if not local or not Path(local).is_absolute():
+            QMessageBox.critical(None, "资料库位置不可用", "无法取得 Windows 当前用户的数据目录。")
+            sys.exit(1)
+        profile_manager = DataProfiles(local, get_base_path(), isolated=profile_base is not None)
+        try:
+            profile = profile_manager.resolve()
+        except (OSError, ValueError) as error:
+            chosen = []
+
+            def recover(item, _):
+                profile_manager.choose(item, recover=True)
+                chosen.append(item)
+                return True
+
+            dialog = DataProfilesDialog(profile_manager, None, recover, error=str(error), retry=profile_manager.resolve)
+            if dialog.exec() != QDialog.Accepted:
+                sys.exit(1)
+            profile = chosen[0]
+    set_data_root(profile.root)
+
+
 from core.config import *
 from core.ranking_state import RankingStateManager
 from core.settings import SettingsManager
@@ -48,7 +93,6 @@ from ui.components import DisclaimerDialog
 from core.single_instance import SingleInstanceManager
 from core.composition.store import CompositionStore, STORAGE_ERRORS, replace_library
 from core.starter_content import initialize_starter_content
-from pathlib import Path
 
 
 def ensure_current_disclaimer_accepted(settings_manager, revision, dialog_factory=DisclaimerDialog):
@@ -85,13 +129,7 @@ def cleanup_after_startup_failure(controller):
 
 # --- main入口 ---
 if __name__ == "__main__":
-    # --- 启用高DPI支持 ---
-    # PySide6 默认启用缩放，仅保留取整策略即可
-    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
-    
-    app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(ICON_PATH))
-    app.setQuitOnLastWindowClosed(False)
 
     # Own the IPC endpoint before opening any files under the shared data root.
     instance_manager = SingleInstanceManager(USER_DATA_DIR)
@@ -114,7 +152,8 @@ if __name__ == "__main__":
             log(f"创建自动加载文件夹失败: {e}")
 
     try:
-        initialize_starter_content(CONFIG_FILE, WORD_FILE, COMPOSITION_DB, COMPOSITION_LIBRARY)
+        if not profile.blank and (profile.kind != "旧版目录" or os.path.isfile(COMPOSITION_DB)):
+            initialize_starter_content(CONFIG_FILE, WORD_FILE, COMPOSITION_DB, COMPOSITION_LIBRARY)
     except STORAGE_ERRORS:
         log("首次启动预设未能完整初始化。")
     if not os.path.exists(WORD_FILE):
@@ -176,6 +215,52 @@ if __name__ == "__main__":
     show_disclaimer_action.triggered.connect(controller.show_disclaimer)
     menu.addAction(show_disclaimer_action)
     menu.addSeparator()
+
+    if profile_manager:
+        def activate_profile(target, migration_name):
+            if not controller.popup.composition.flush() or not controller.confirm_exit():
+                return False
+
+            def prepare():
+                selected = target
+                if migration_name is not None:
+                    QApplication.setOverrideCursor(Qt.WaitCursor)
+                    try:
+                        store = controller._composition_store
+                        if store is not None:
+                            store.recover_library()
+                        selected = profile_manager.migrate(profile, migration_name)
+                    finally:
+                        QApplication.restoreOverrideCursor()
+                return profile_manager.choose(selected)
+
+            return controller.perform_restart(prepare)
+
+        profiles_action = QAction("用户数据库选择…", menu)
+        profiles_action.triggered.connect(lambda: DataProfilesDialog(profile_manager, profile, activate_profile).exec())
+        menu.addAction(profiles_action)
+        quick_profiles = menu.addMenu("快速切换资料库")
+        quick_profiles.setToolTipsVisible(True)
+
+        def refresh_quick_profiles():
+            quick_profiles.clear()
+            pinned = profile_manager.pinned()
+            quick_profiles.menuAction().setVisible(bool(pinned))
+            for item in pinned:
+                title = item.name if sum(other.name == item.name for other in pinned) == 1 else f"{item.name} · {item.root.name}"
+                action = quick_profiles.addAction(title)
+                action.setEnabled(item.root != profile.root)
+                action.setToolTip(str(item.root))
+                action.triggered.connect(lambda checked=False, selected=item: switch_pinned(selected))
+
+        def switch_pinned(selected):
+            try:
+                activate_profile(selected, None)
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(None, "资料库切换失败", str(error))
+
+        menu.aboutToShow.connect(refresh_quick_profiles)
+        menu.addSeparator()
 
     composition_hotkey_action = QAction("设置组合输入回载快捷键…", menu)
     composition_hotkey_action.triggered.connect(controller.set_composition_hotkey)

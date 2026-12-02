@@ -2,6 +2,18 @@ import ctypes
 import os
 import sys
 
+
+_data_root = None
+
+
+def set_data_root(root):
+    global _data_root
+    _data_root = os.fspath(root)
+
+
+def get_data_root():
+    return _data_root if _data_root is not None else get_base_path()
+
 def get_base_path():
     if getattr(sys, 'frozen', False):
         return os.path.dirname(sys.executable)

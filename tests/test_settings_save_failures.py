@@ -263,6 +263,30 @@ class SettingsSaveFailureTests(unittest.TestCase):
         self.assertEqual([], _QTimer.scheduled)
         self.assertEqual("warning", _MessageBox.messages[0][0])
 
+    def test_profile_prepare_failure_does_not_stop_current_services(self):
+        controller = self._controller(types.SimpleNamespace(save=lambda: True))
+        controller.popup.composition = types.SimpleNamespace(flush=lambda: True)
+        prepare = mock.Mock(side_effect=OSError("fixture"))
+        with self.assertRaises(OSError):
+            main_controller.MainController.perform_restart(controller, prepare)
+        self.assertFalse(controller.popup.hidden)
+        self.assertEqual(0, controller.instance_manager.releases)
+        self.assertEqual([], _QTimer.scheduled)
+
+    def test_failed_restart_rolls_back_profile_before_restoring_services(self):
+        controller = self._controller(types.SimpleNamespace())
+        events = []
+        controller._start_detached_process = lambda *_: (False, 0)
+
+        def restore_ownership():
+            events.append("ownership")
+            return True
+
+        controller._restore_ownership_after_failed_restart = restore_ownership
+        controller._restore_services_after_failed_restart = lambda: events.append("services")
+        main_controller.MainController._restart_process(controller, lambda: events.append("rollback"))
+        self.assertEqual(events, ["rollback", "ownership", "services"])
+
     def test_stub_loader_restores_the_module_registry_before_later_tests_load(self):
         self.assertTrue(_stub_registry_restored)
 

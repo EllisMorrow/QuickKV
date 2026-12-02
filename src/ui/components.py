@@ -537,22 +537,22 @@ class DisclaimerDialog(QDialog):
     def __init__(self, parent=None, theme=None, font_size=14):
         super().__init__(parent)
         self.setWindowTitle("QuickKV - 重要声明与用户协议")
-        self.setMinimumSize(600, 500)
+        self.setMinimumSize(560, 460)
+        self.resize(650, 555)
         self.setModal(True) # 强制用户交互
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(15, 15, 15, 15)
-        layout.setSpacing(10)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
 
-        # 1. 醒目提示
-        intro_label = QLabel(
-            "<b>欢迎使用 QuickKV！关键说明：</b><br>"
-            "默认 Ctrl+Space 只注册组合键；快捷码默认开启，确认声明后开始监听，可从托盘关闭；连续字符串监听默认关闭；"
-            "剪贴板历史默认关闭，开启后会在本机明文保存；软件不会主动上传数据。"
+        self.heading = QLabel("开始使用 QuickKV")
+        layout.addWidget(self.heading)
+        self.intro_label = QLabel(
+            "<b>快捷键与监听</b>　默认 Ctrl+Space 只注册组合键。快捷码默认开启，同意后开始监听，可从托盘关闭。连续字符串监听默认关闭。<br>"
+            "<b>剪贴板与本地数据</b>　剪贴板历史默认关闭，开启后以明文保存在本机。QuickKV 不会主动上传数据。"
         )
-        intro_label.setWordWrap(True)
-        intro_label.setStyleSheet("font-size: 16px; color: #e5c07b;") # 使用醒目的颜色
-        layout.addWidget(intro_label)
+        self.intro_label.setWordWrap(True)
+        layout.addWidget(self.intro_label)
 
         # 2. 协议内容滚动区域
         self.text_area = QTextEdit()
@@ -561,7 +561,7 @@ class DisclaimerDialog(QDialog):
         layout.addWidget(self.text_area, 1) # 占据主要空间
 
         # 3. 确认勾选框
-        self.agree_checkbox = QCheckBox("我已阅读上述关键说明及完整声明，并同意在了解本地数据和可选监听范围后使用 QuickKV。")
+        self.agree_checkbox = QCheckBox("我已阅读并同意上述说明及完整声明")
         self.agree_checkbox.toggled.connect(self.on_checkbox_toggled)
         layout.addWidget(self.agree_checkbox)
 
@@ -587,6 +587,8 @@ class DisclaimerDialog(QDialog):
 
     def apply_theme(self, theme, font_size):
         self.setStyleSheet(f"QDialog {{ background-color: {theme['bg_color']}; color: {theme['text_color']}; }}")
+        self.heading.setStyleSheet(f"color: {theme['text_color']}; font-size: {font_size + 6}px; font-weight: bold")
+        self.intro_label.setStyleSheet(f"color: {theme['text_color']}; font-size: {font_size}px")
         self.text_area.setStyleSheet(f"""
             QTextEdit {{
                 background-color: {theme['input_bg_color']};
@@ -602,17 +604,6 @@ class DisclaimerDialog(QDialog):
                 font-size: {font_size-1}px; 
                 color: {theme['text_color']}; 
             }}
-            QCheckBox::indicator {{
-                width: 16px;
-                height: 16px;
-                background-color: {theme['input_bg_color']};
-                border: 1px solid {theme['border_color']};
-                border-radius: 3px;
-            }}
-            QCheckBox::indicator:checked {{
-                background-color: {theme.get('highlight_color', '#5294e2')};
-                border: 1px solid {theme.get('highlight_color', '#5294e2')};
-            }}
         """)
         
         btn_style = f"""
@@ -626,7 +617,11 @@ class DisclaimerDialog(QDialog):
             }}
             QPushButton:hover {{ background-color: {theme['item_hover_bg']}; }}
             QPushButton:pressed {{ background-color: {theme['item_selected_bg']}; color: {theme['item_selected_text']}; }}
-            QPushButton:disabled {{ background-color: #444; color: #888; }}
+            QPushButton:disabled {{ color: {theme['title_color']}; }}
         """
-        self.agree_button.setStyleSheet(btn_style)
+        self.agree_button.setStyleSheet(btn_style + f"""
+            QPushButton:enabled {{ background-color: {theme['item_selected_bg']};
+                                   color: {theme['item_selected_text']}; }}
+            QPushButton:enabled:hover {{ border-color: {theme['highlight_color']}; }}
+        """)
         self.disagree_button.setStyleSheet(btn_style)

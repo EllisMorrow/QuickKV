@@ -89,7 +89,8 @@ class RankingStateManager:
         except Exception as e:
             log(f"保存排序状态失败: {e}")
 
-    def make_entry_id(self, source_path, full_content):
+    @staticmethod
+    def make_entry_id(source_path, full_content):
         normalized_source = normalize_library_path(source_path or "")
         raw_identity = f"{normalized_source}\n{full_content or ''}"
         return hashlib.sha1(raw_identity.encode("utf-8")).hexdigest()
