@@ -326,7 +326,7 @@ class MainController(QObject):
                 continue
         return pressed
 
-    def schedule_paste(self, target_hwnd, origin="popup", grace_ms=None, *, completed=None, clipboard_sequence=None):
+    def schedule_paste(self, target_hwnd, origin="popup", grace_ms=None, *, completed=None, clipboard_sequence=None, on_outcome=None):
         if self.pending_paste_request:
             return False
         hwnd = int(target_hwnd or 0)
@@ -344,25 +344,40 @@ class MainController(QObject):
         self.pending_paste_request = {
             "hwnd": hwnd, "pid": pid, "sequence": sequence, "mode": self.settings.paste_mode,
             "started": time.monotonic(), "grace_ms": grace_ms, "stable_hits": 0,
-            "process": None, "completed": completed,
+            "process": None, "completed": completed, "on_outcome": on_outcome,
         }
         self.pending_paste_timer.start()
         return True
 
-    def _finish_pending_paste(self, sent):
+    def _finish_pending_paste(self, sent, *, status=None, reason=None, reason_message=None, exit_code=None):
         request, self.pending_paste_request = self.pending_paste_request, None
         self.pending_paste_timer.stop()
-        if request and request["completed"]:
-            request["completed"](sent, self.user32.GetClipboardSequenceNumber() == request["sequence"])
+        if not request:
+            return
+        clipboard_preserved = self.user32.GetClipboardSequenceNumber() == request["sequence"]
+        if request.get("on_outcome"):
+            final_status = status or ("keys_sent" if sent else "cancelled")
+            try:
+                request["on_outcome"](
+                    status=final_status,
+                    reason=reason,
+                    reason_message=reason_message,
+                    clipboard_preserved=clipboard_preserved,
+                    exit_code=exit_code,
+                )
+            except Exception:
+                pass
+        if request["completed"]:
+            request["completed"](sent, clipboard_preserved)
 
-    def _cancel_pending_paste(self):
+    def _cancel_pending_paste(self, *, status="cancelled", reason="cancelled_by_app", reason_message="落字请求已取消"):
         request = self.pending_paste_request
         if not request:
             return
         process = request["process"]
         if process and process.poll() is None:
             process.kill()
-        self._finish_pending_paste(False)
+        self._finish_pending_paste(False, status=status, reason=reason, reason_message=reason_message)
 
     def _poll_pending_paste(self):
         request = self.pending_paste_request
@@ -374,15 +389,98 @@ class MainController(QObject):
         if process:
             result = process.poll()
             if result is not None:
-                self._finish_pending_paste(result == 0)
+                if result == 0:
+                    self._finish_pending_paste(
+                        True,
+                        status="keys_sent",
+                        reason=None,
+                        reason_message="按键事件已发送到目标窗口（未验证目标应用正文）",
+                        exit_code=0,
+                    )
+                elif result == 21:
+                    self._finish_pending_paste(
+                        False,
+                        status="cancelled",
+                        reason="modifier_keys_pressed",
+                        reason_message="发送瞬间检测到修饰键处于按下状态，已安全取消",
+                        exit_code=result,
+                    )
+                elif result == 22:
+                    self._finish_pending_paste(
+                        False,
+                        status="cancelled",
+                        reason="target_window_lost_focus",
+                        reason_message="发送瞬间目标窗口已失焦或前台窗口已切换，已安全取消",
+                        exit_code=result,
+                    )
+                elif result == 23:
+                    self._finish_pending_paste(
+                        False,
+                        status="cancelled",
+                        reason="clipboard_changed",
+                        reason_message="发送瞬间剪贴板内容发生变化，已安全取消",
+                        exit_code=result,
+                    )
+                elif result == 2:
+                    self._finish_pending_paste(
+                        False,
+                        status="cancelled",
+                        reason="guard_cancelled",
+                        reason_message="发送前安全守卫拦截并取消落字",
+                        exit_code=result,
+                    )
+                elif result == 3:
+                    self._finish_pending_paste(
+                        False,
+                        status="failed",
+                        reason="send_input_failed",
+                        reason_message="SendInput 模拟输入失败（或输入模式不支持多行/Tab，或目标窗口权限更高）",
+                        exit_code=result,
+                    )
+                else:
+                    self._finish_pending_paste(
+                        False,
+                        status="failed",
+                        reason="paste_worker_error",
+                        reason_message=f"落字辅助进程异常退出（exit_code={result}）",
+                        exit_code=result,
+                    )
             elif elapsed >= 5000:
-                self._cancel_pending_paste()
+                self._cancel_pending_paste(
+                    status="failed",
+                    reason="paste_worker_timeout",
+                    reason_message="落字辅助进程执行超时（5000ms），已终止",
+                )
             return
 
         hwnd = request["hwnd"]
-        if (elapsed >= self.paste_timeout_ms or self._get_window_process_id(hwnd) != request["pid"]
-                or self.user32.GetClipboardSequenceNumber() != request["sequence"]):
-            self._finish_pending_paste(False)
+        if self._get_window_process_id(hwnd) != request["pid"]:
+            self._finish_pending_paste(
+                False,
+                status="cancelled",
+                reason="target_window_closed_or_changed",
+                reason_message="目标窗口已关闭或进程身份发生变化，已安全取消",
+            )
+            return
+        if self.user32.GetClipboardSequenceNumber() != request["sequence"]:
+            self._finish_pending_paste(
+                False,
+                status="cancelled",
+                reason="clipboard_changed",
+                reason_message="等待发送期间剪贴板内容发生变化，已安全取消",
+            )
+            return
+        if elapsed >= self.paste_timeout_ms:
+            if self._get_foreground_hwnd() != hwnd:
+                reason = "target_window_lost_focus"
+                msg = "等待发送超时：目标窗口在发送前已失焦或未处于前台，已安全取消"
+            elif self._get_pressed_modifiers():
+                reason = "modifier_keys_pressed"
+                msg = "等待发送超时：修饰键持续处于按下状态，已安全取消"
+            else:
+                reason = "focus_wait_timeout"
+                msg = "等待目标窗口稳定超时，已安全取消"
+            self._finish_pending_paste(False, status="cancelled", reason=reason, reason_message=msg)
             return
         if self._get_foreground_hwnd() != hwnd or self._get_pressed_modifiers():
             request["stable_hits"] = 0
@@ -392,7 +490,12 @@ class MainController(QObject):
             return
         request["process"] = self.perform_paste_now(request)
         if request["process"] is None:
-            self._finish_pending_paste(False)
+            self._finish_pending_paste(
+                False,
+                status="failed",
+                reason="paste_worker_launch_failed",
+                reason_message="无法启动落字辅助进程",
+            )
         else:
             request["started"] = time.monotonic()
 
@@ -835,13 +938,13 @@ public static bool TypeText(string text) {{
 '@
 {setup}
 foreach ($key in 0x11, 0x10, 0x12, 0x5B, 0x5C) {{
-    if ([QuickKV.PasteGuard]::GetAsyncKeyState($key) -band 0x8000) {{ exit 2 }}
+    if ([QuickKV.PasteGuard]::GetAsyncKeyState($key) -band 0x8000) {{ exit 21 }}
 }}
 $foreground = [QuickKV.PasteGuard]::GetForegroundWindow()
 [uint32]$processId = 0
 [void][QuickKV.PasteGuard]::GetWindowThreadProcessId($foreground, [ref]$processId)
-if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid} -or
-    [QuickKV.PasteGuard]::GetClipboardSequenceNumber() -ne {sequence}) {{ exit 2 }}
+if ($foreground.ToInt64() -ne {hwnd} -or $processId -ne {pid}) {{ exit 22 }}
+if ([QuickKV.PasteGuard]::GetClipboardSequenceNumber() -ne {sequence}) {{ exit 23 }}
 {send}
 """
         command = base64.b64encode(script.encode("utf-16-le")).decode("ascii")

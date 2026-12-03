@@ -1,52 +1,24 @@
 # -*- coding: utf-8 -*-
-import sys
-import os
-import webbrowser
-import configparser
-import hashlib
-import json
-import subprocess
-import re
-import itertools
-import threading
-import ctypes
 from datetime import datetime
-from ctypes import wintypes
-from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-                             QListWidget, QListWidgetItem, QSystemTrayIcon, QMenu, QSizeGrip,
-                             QGraphicsDropShadowEffect, QPushButton,
-                             QInputDialog, QMessageBox, QStyledItemDelegate, QStyle, QFileDialog,
-                             QCheckBox, QWidgetAction, QScrollArea, QLabel, QFrame)
-from PySide6.QtCore import (Qt, Signal, Slot, QObject,
-                          QTimer, QEvent, QRect, QProcess)
-from PySide6.QtGui import QIcon, QAction, QCursor, QPixmap, QPainter, QColor, QPalette, QActionGroup
-import pyperclip
+import hashlib
+import itertools
+import json
+import os
+
 from pypinyin import pinyin, Style
-from pynput import keyboard
-from fuzzywuzzy import fuzz
-from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
-
-# --- 拼音库修正 ---
-# 导入 pypinyin-dict 的高质量词典数据，以修正 pypinyin 默认词典中的罕见音问题
-try:
-    from pypinyin_dict.pinyin_data import kxhc1983
-    kxhc1983.load()
-    from pypinyin_dict.phrase_pinyin_data import cc_cedict
-    cc_cedict.load()
-    print("成功加载 pypinyin-dict 修正词典。")
-except ImportError:
-    print("警告: 未找到 pypinyin-dict 库，拼音首字母可能不准确。建议安装: pip install pypinyin-dict")
-
 
 from core.config import *
+from core.logging_utils import ensure_pinyin_dict_loaded
 from core.word_source import WordSource
+
+ensure_pinyin_dict_loaded()
 
 # --- 词库管理器 ---
 class WordManager:
-    def __init__(self, settings, ranking_state=None, *, composition_blocked=False):
+    def __init__(self, settings, ranking_state=None, *, composition_blocked=False, paths=None):
         self.composition_blocked = composition_blocked
         self.composition_writer = None
+        self.paths = paths
         self.settings = settings
         self.ranking_state = ranking_state
         self.sources = []
@@ -57,6 +29,21 @@ class WordManager:
         self.clipboard_source = None
         self.clipboard_history = []
         self.reload_all()
+
+    @property
+    def _cache_file(self):
+        paths = getattr(self, "paths", None)
+        return paths.cache_file if paths is not None else CACHE_FILE
+
+    @property
+    def _clipboard_history_file(self):
+        paths = getattr(self, "paths", None)
+        return paths.clipboard_history_file if paths is not None else CLIPBOARD_HISTORY_FILE
+
+    @property
+    def _composition_library(self):
+        paths = getattr(self, "paths", None)
+        return paths.composition_library if paths is not None else COMPOSITION_LIBRARY
 
     def _get_pinyin_sort_key(self, text):
         return "".join(item[0] for item in pinyin(text, style=Style.NORMAL))
@@ -129,11 +116,12 @@ class WordManager:
         【已加固】确保在任何情况下（文件不存在、JSON损坏、权限问题）都能安全返回一个空字典。
         """
         self._cache_load_succeeded = False
-        if not os.path.exists(CACHE_FILE):
+        cache_file = self._cache_file
+        if not os.path.exists(cache_file):
             log("缓存文件不存在，将跳过加载。")
             return {}
         try:
-            with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+            with open(cache_file, 'r', encoding='utf-8') as f:
                 cache_data = json.load(f)
             
             # 健壮性检查：确保 cache_data 是一个字典
@@ -169,7 +157,9 @@ class WordManager:
     def _save_cache(self):
         """将当前缓存数据保存到文件"""
         try:
-            with open(CACHE_FILE, 'w', encoding='utf-8') as f:
+            cache_file = self._cache_file
+            os.makedirs(os.path.dirname(os.path.abspath(cache_file)), exist_ok=True)
+            with open(cache_file, 'w', encoding='utf-8') as f:
                 json.dump({"version": VERSION, "files": self.cache}, f, ensure_ascii=False, indent=2)
             log("缓存已成功保存。")
         except Exception as e:
@@ -467,7 +457,7 @@ class WordManager:
             disabled_entry_ids.update(entry_ids)
             disabled_cache_complete = disabled_cache_complete and cache_complete
         if getattr(self, "composition_blocked", False):
-            blocked = normalize_library_path(COMPOSITION_LIBRARY)
+            blocked = normalize_library_path(self._composition_library)
             norm_to_original.pop(blocked, None)
             disabled_cached_paths.add(blocked)
             disabled_cache_complete = False
@@ -535,16 +525,18 @@ class WordManager:
 
     def load_clipboard_history(self):
         """加载剪贴板历史文件"""
-        if not os.path.exists(CLIPBOARD_HISTORY_FILE):
+        clipboard_file = self._clipboard_history_file
+        if not os.path.exists(clipboard_file):
             try:
-                with open(CLIPBOARD_HISTORY_FILE, 'w', encoding='utf-8') as f:
+                os.makedirs(os.path.dirname(os.path.abspath(clipboard_file)), exist_ok=True)
+                with open(clipboard_file, 'w', encoding='utf-8') as f:
                     f.write("")
-                log(f"已创建剪贴板历史文件: {CLIPBOARD_HISTORY_FILE}")
+                log(f"已创建剪贴板历史文件: {clipboard_file}")
             except Exception as e:
                 log(f"创建剪贴板历史文件失败: {e}")
                 return
 
-        self.clipboard_source = WordSource(CLIPBOARD_HISTORY_FILE, is_clipboard=True)
+        self.clipboard_source = WordSource(clipboard_file, is_clipboard=True)
         # 剪贴板历史按添加顺序（文件中的倒序）显示，所以我们直接逆序
         raw_history = list(reversed(self.clipboard_source.word_blocks))
         self.clipboard_history = []
@@ -556,7 +548,7 @@ class WordManager:
         """向剪贴板历史中添加新条目"""
         if not self.clipboard_source:
             # 确保 clipboard_source 已被初始化
-            self.clipboard_source = WordSource(CLIPBOARD_HISTORY_FILE, is_clipboard=True)
+            self.clipboard_source = WordSource(self._clipboard_history_file, is_clipboard=True)
 
         # 在添加前，重新加载一次，确保拿到最新的历史记录
         self.clipboard_source.load()
@@ -721,13 +713,13 @@ class WordManager:
         # 如果在 self.sources 中找不到，说明可能是个刚添加或变动的词库
         # 创建一个临时的 WordSource 对象来处理这种情况
         log(f"在内存中未找到 source，为路径 {path} 创建临时 WordSource 实例。")
-        clipboard_norm_path = normalize_library_path(CLIPBOARD_HISTORY_FILE)
+        clipboard_norm_path = normalize_library_path(self._clipboard_history_file)
         if norm_search_path == clipboard_norm_path:
             return self.clipboard_source or WordSource(path, is_clipboard=True)
         if norm_search_path in self.active_file_paths:
             new_source = WordSource(path)
             composition_writer = getattr(self, "composition_writer", None)
-            if composition_writer is not None and norm_search_path == normalize_library_path(COMPOSITION_LIBRARY):
+            if composition_writer is not None and norm_search_path == normalize_library_path(self._composition_library):
                 new_source.publisher = composition_writer
             self.sources.append(new_source) # 添加到列表中以备后用
             return new_source

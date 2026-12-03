@@ -1,58 +1,42 @@
 # -*- coding: utf-8 -*-
-import sys
 import os
-import webbrowser
-import configparser
-import json
-import re
-import itertools
-import threading
-import ctypes
-from ctypes import wintypes
-from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-                             QListWidget, QListWidgetItem, QSystemTrayIcon, QMenu, QSizeGrip,
-                             QGraphicsDropShadowEffect, QPushButton,
-                             QInputDialog, QMessageBox, QStyledItemDelegate, QStyle, QFileDialog,
-                             QCheckBox, QWidgetAction, QScrollArea, QLabel, QFrame)
-from PySide6.QtCore import (Qt, Signal, Slot, QObject,
-                          QTimer, QEvent, QRect, QProcess)
-from PySide6.QtGui import QIcon, QAction, QCursor, QPixmap, QPainter, QColor, QPalette, QActionGroup
-import pyperclip
-from pypinyin import pinyin, Style
-from pynput import keyboard
-from fuzzywuzzy import fuzz
-from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
+import sys
 
-# --- 拼音库修正 ---
-# 导入 pypinyin-dict 的高质量词典数据，以修正 pypinyin 默认词典中的罕见音问题
-try:
-    from pypinyin_dict.pinyin_data import kxhc1983
-    kxhc1983.load()
-    from pypinyin_dict.phrase_pinyin_data import cc_cedict
-    cc_cedict.load()
-    print("成功加载 pypinyin-dict 修正词典。")
-except ImportError:
-    print("警告: 未找到 pypinyin-dict 库，拼音首字母可能不准确。建议安装: pip install pypinyin-dict")
+from core.logging_utils import emit_log
+from core.runtime_paths import RuntimePaths
+from utils.paths import get_base_path, get_data_root, resource_path, set_data_root
 
 
-from utils.paths import get_base_path, get_data_root, resource_path
+def _apply_runtime_paths(paths):
+    global BASE_PATH, USER_DATA_DIR, AUTO_LOAD_DIR, WORD_FILE, CONFIG_FILE
+    global COMPOSITION_DB, COMPOSITION_LIBRARY, COMPOSITION_BACKUPS_DIR
+    global CLIPBOARD_HISTORY_FILE, CLIPBOARD_TIMESTAMP_FILE, CACHE_FILE
+    global RANKING_STATE_FILE, ICON_PATH
+    BASE_PATH = paths.base_path
+    USER_DATA_DIR = paths.user_data_dir
+    AUTO_LOAD_DIR = paths.auto_load_dir
+    WORD_FILE = paths.word_file
+    CONFIG_FILE = paths.config_file
+    COMPOSITION_DB = paths.composition_db
+    COMPOSITION_LIBRARY = paths.composition_library
+    COMPOSITION_BACKUPS_DIR = paths.composition_backups_dir
+    CLIPBOARD_HISTORY_FILE = paths.clipboard_history_file
+    CLIPBOARD_TIMESTAMP_FILE = paths.clipboard_timestamp_file
+    CACHE_FILE = paths.cache_file
+    RANKING_STATE_FILE = paths.ranking_state_file
+    ICON_PATH = paths.icon_path
+    return paths
 
-BASE_PATH = get_base_path()
-USER_DATA_DIR = os.path.join(get_data_root(), "用户数据")
-AUTO_LOAD_DIR = os.path.join(get_data_root(), "MD词库-需自动载入的请放入")
 
-WORD_FILE = os.path.join(AUTO_LOAD_DIR, "词库.md")
-CONFIG_FILE = os.path.join(USER_DATA_DIR, "config.ini")
-COMPOSITION_DB = os.path.join(USER_DATA_DIR, "组合输入.sqlite3")
-COMPOSITION_LIBRARY = os.path.join(AUTO_LOAD_DIR, "组合输入.md")
-CLIPBOARD_HISTORY_FILE = os.path.join(AUTO_LOAD_DIR, "剪贴板词库-勿删.md")
-CLIPBOARD_TIMESTAMP_FILE = os.path.join(USER_DATA_DIR, "clipboard_timestamps.json")
+def refresh_paths(data_root=None):
+    """Recompute module-level path constants after changing the active data root."""
+    if data_root is not None:
+        set_data_root(data_root)
+    return _apply_runtime_paths(RuntimePaths.from_root(get_data_root()))
+
+
+_apply_runtime_paths(RuntimePaths.from_root(get_data_root()))
 CLIPBOARD_TEXT_MAX_BYTES = 1 * 1024 * 1024
-CACHE_FILE = os.path.join(USER_DATA_DIR, "cache.json")
-RANKING_STATE_FILE = os.path.join(USER_DATA_DIR, "ranking_state.json")
-
-ICON_PATH = resource_path("icon.png")
 
 DEBUG_MODE = True
 from version import VERSION
@@ -69,7 +53,7 @@ SUPPORTED_PASTE_MODES = {
 
 def log(message):
     if DEBUG_MODE:
-        print(f"[LOG] {message}")
+        emit_log(message)
 
 def normalize_library_path(path):
     """统一词库路径格式，避免大小写和相对路径导致的重复判断失真。"""

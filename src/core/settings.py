@@ -1,53 +1,19 @@
 # -*- coding: utf-8 -*-
-import sys
-import os
-import webbrowser
 import configparser
 import copy
-import hashlib
 import json
-import tempfile
+import os
 import stat
-import subprocess
-import re
-import itertools
-import threading
-import ctypes
-from ctypes import wintypes
-from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-                             QListWidget, QListWidgetItem, QSystemTrayIcon, QMenu, QSizeGrip,
-                             QGraphicsDropShadowEffect, QPushButton,
-                             QInputDialog, QMessageBox, QStyledItemDelegate, QStyle, QFileDialog,
-                             QCheckBox, QWidgetAction, QScrollArea, QLabel, QFrame)
-from PySide6.QtCore import (Qt, Signal, Slot, QObject,
-                          QTimer, QEvent, QRect, QProcess)
-from PySide6.QtGui import QIcon, QAction, QCursor, QPixmap, QPainter, QColor, QPalette, QActionGroup
-import pyperclip
-from pypinyin import pinyin, Style
-from pynput import keyboard
-from fuzzywuzzy import fuzz
-from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
-
-# --- 拼音库修正 ---
-# 导入 pypinyin-dict 的高质量词典数据，以修正 pypinyin 默认词典中的罕见音问题
-try:
-    from pypinyin_dict.pinyin_data import kxhc1983
-    kxhc1983.load()
-    from pypinyin_dict.phrase_pinyin_data import cc_cedict
-    cc_cedict.load()
-    print("成功加载 pypinyin-dict 修正词典。")
-except ImportError:
-    print("警告: 未找到 pypinyin-dict 库，拼音首字母可能不准确。建议安装: pip install pypinyin-dict")
-
+import tempfile
 
 from core.config import *
 
 # --- 设置管理器 ---
 class SettingsManager:
-    def __init__(self, file_path):
+    def __init__(self, file_path, *, word_file=None):
         self.config = configparser.ConfigParser()
         self.file_path = file_path
+        self._word_file = word_file
         self.load()
 
     def _normalize_library_items(self, libraries, allow_folders=False):
@@ -130,10 +96,19 @@ class SettingsManager:
         self.transcription_enabled = self._getboolean('General', 'transcription_enabled', True)
         self.transcription_rules = self._get_json('General', 'transcription_rules', '', str)
         self.auto_libraries = self._get_json('General', 'auto_libraries', self.auto_libraries, list)
+        self.cli_enabled = self._getboolean('CLI', 'enabled', self.cli_enabled)
+        self.cli_allow_paste_injection = self._getboolean('CLI', 'allow_paste_injection', self.cli_allow_paste_injection)
+        self.cli_allow_key_simulation = self._getboolean('CLI', 'allow_key_simulation', self.cli_allow_key_simulation)
+        self.cli_allow_clipboard_history_read = self._getboolean('CLI', 'allow_clipboard_history_read', self.cli_allow_clipboard_history_read)
+        self.cli_allow_unattended_destructive = self._getboolean('CLI', 'allow_unattended_destructive', self.cli_allow_unattended_destructive)
+        self.cli_allow_tty_confirm = self._getboolean('CLI', 'allow_tty_confirm', self.cli_allow_tty_confirm)
 
         # 迁移和验证逻辑保持不变
-        if not self.libraries and os.path.exists(WORD_FILE):
-            self.libraries.append({"path": os.path.abspath(WORD_FILE), "enabled": True, "kind": "file"})
+        word_file = getattr(self, '_word_file', None)
+        if word_file is None:
+            word_file = WORD_FILE
+        if not self.libraries and word_file and os.path.exists(word_file):
+            self.libraries.append({"path": os.path.abspath(word_file), "enabled": True, "kind": "file"})
             log("已将旧的单一词库配置迁移到新的多词库系统。")
 
         self.libraries = self._normalize_library_items(self.libraries, allow_folders=True)
@@ -168,10 +143,16 @@ class SettingsManager:
         self.auto_libraries = []
         self.transcription_enabled = True
         self.transcription_rules = ""
+        self.cli_enabled = True
+        self.cli_allow_paste_injection = False
+        self.cli_allow_key_simulation = False
+        self.cli_allow_clipboard_history_read = False
+        self.cli_allow_unattended_destructive = False
+        self.cli_allow_tty_confirm = False
 
     def _ensure_sections(self, config=None):
         config = self.config if config is None else config
-        for section in ('Window', 'Theme', 'Font', 'Search', 'Data', 'General', 'UI', 'Clipboard', 'Restart', 'Paste'):
+        for section in ('Window', 'Theme', 'Font', 'Search', 'Data', 'General', 'UI', 'Clipboard', 'Restart', 'Paste', 'CLI'):
             if not config.has_section(section):
                 config.add_section(section)
 
@@ -236,6 +217,12 @@ class SettingsManager:
         # --- 新增：连续字符串触发器 ---
         candidate['General']['string_trigger_enabled'] = str(self.string_trigger_enabled)
         candidate['General']['string_trigger_str'] = self.string_trigger_str.replace('%', '%%')
+        candidate['CLI']['enabled'] = str(self.cli_enabled)
+        candidate['CLI']['allow_paste_injection'] = str(self.cli_allow_paste_injection)
+        candidate['CLI']['allow_key_simulation'] = str(self.cli_allow_key_simulation)
+        candidate['CLI']['allow_clipboard_history_read'] = str(self.cli_allow_clipboard_history_read)
+        candidate['CLI']['allow_unattended_destructive'] = str(self.cli_allow_unattended_destructive)
+        candidate['CLI']['allow_tty_confirm'] = str(self.cli_allow_tty_confirm)
         
         directory = os.path.dirname(os.path.abspath(self.file_path))
         temp_path = None

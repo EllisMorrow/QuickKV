@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-> **v2.0.8** 新增用户资料库管理，支持独立资料库、快速切换和手动迁移。[查看 v2.0.8 更新说明](CHANGELOG.md#208)。
+> **v2.1.0** 新增命令行工具 `qkv.exe` 与本地 MCP Server（`qkv mcp`），支持 AI 与脚本可控调用 QuickKV 绝大多数桌面能力。[查看 v2.1.0 更新说明](CHANGELOG.md#210) · [CLI 与 MCP 指南](#cli-与本地-mcp)。
 
 1. 从 [Releases](https://github.com/EllisMorrow/QuickKV/releases/latest) 下载并解压 Windows 程序，启动 QuickKV，阅读并确认启动声明。
 2. 在需要输入文字的地方按 `Ctrl + Space`，输入关键词或拼音首字母搜索。
@@ -32,6 +32,7 @@
 - **[组合输入](#组合输入)**：用自由大纲记录内容，在正文中直接编辑由前缀、主词和后缀组成的组合词。模块、片段和草稿可保存在本地。
 - **快捷码与动态模板**：直接输入快捷码触发词条，也可以在模板中填写日期、剪贴板内容和临时输入字段。
 - **按需调整输出**：支持输出转写规则、三种粘贴方式，以及可选的剪贴板文字记忆。
+- **[CLI 与本地 MCP](#cli-与本地-mcp)**：通过同目录 `qkv.exe` 或本地 stdio MCP（`qkv mcp`）让 AI 与自动化脚本安全控制词库、模板、转写、连续联想、组合输入、资料库与受控落字。
 
 [查看完整功能说明](#quickkv-核心特性) · [查看词库与使用手册](#用户手册) · [查看版本更新](CHANGELOG.md)
 
@@ -395,6 +396,53 @@ python src/main.py
 
 [查看 v2.0.0 变更](CHANGELOG.md#200) · [查看 v2.0.1 变更](CHANGELOG.md#201)
 
+#### CLI 与本地 MCP
+
+Windows 发布包在 `QuickKV.exe` 同目录下提供命令行入口 `qkv.exe`（共享同一份运行库，可将解压目录加入 `PATH`）；源码环境可直接运行 `python src/cli_main.py ...`。详细命令参考见 [CLI 与 MCP 使用指南](docs/CLI与MCP使用指南.md)。
+
+**常用命令示例（AI / 脚本调用建议显式传入 `--json`，日志仅走 `stderr`）：**
+
+```powershell
+# 查看当前锁定的资料库、运行态与授权开关
+qkv status --json
+
+# 发现全部可用命令与参数 Schema
+qkv capabilities --json
+
+# 搜索词条（拼音首字母 / 多词 / 别名）、新增与乐观锁更新
+qkv search xmrb --json
+qkv word add --parent "上线清单" --body "1. 备份\n2. 验证" --shortcut sxqd --alias "发布检查" --json
+qkv word update <entry_id> --parent "上线核对清单" --expected-revision <rev> --json
+
+# 预览组合输入识别结果（不落盘）
+qkv comp recognize --text "- 日期：20310408 状态:上线核对清单" --json
+
+# 受控落字并等待机器可读终态（keys_sent / cancelled / failed 及原因）
+qkv output paste --entry-id <entry_id> --allow-inject --wait --json
+qkv output paste-status <operation_id> --json
+```
+
+**本地 stdio MCP 接入示例（零网络暴露，与 CLI 共用业务层和授权规则）：**
+
+```json
+{
+  "mcpServers": {
+    "quickkv": {
+      "command": "D:\\path\\to\\QuickKV\\qkv.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+**资料库选择与授权边界：**
+
+- **默认使用当前资料库**：桌面端运行时，自动跟随当前正在使用的资料库并通过本地单用户 IPC 实时刷新；桌面端未运行时，沿用这套安装下次启动会打开的默认资料库并持有相同互斥锁离线执行。
+- **指定其他资料库**：使用 `--profile <名称|ID|绝对路径>` 或 `--data-root <绝对路径>`（MCP 工具可通过 `_profile` / `_data_root` 覆盖）。若同时运行多个不同资料库的桌面实例且未显式指定，会拒绝猜测并列出各实例供选择。超时重试同一 `--request-id` 时会强制锁回原资料库，防止桌面切库导致错写。
+- **敏感能力与高影响操作授权**：在系统托盘 **「AI / CLI 控制权限」** 中分别管理以下默认关闭的开关（AI 无法通过配置命令自行开启）：
+  - `允许落字（模拟粘贴）`、`允许模拟按键（输入模式）`、`允许读取剪贴板历史`、`允许交互终端审批高影响操作`、`高影响操作免人工二次确认`。
+  - 批量删除、清空剪贴板、覆盖恢复备份、资料库迁移等高影响操作即使传入 `--yes` 也会先返回影响摘要与一次性确认单 `confirmation_id`，默认须由用户本人在桌面托盘 **「审核待确认的高影响操作…」** 批准后单次执行。
+
 ## ⚒️ QuickKV 词库加强辅助 KVTree
 
 KVTree 支持用 Markdown 文件无序列表树（大纲）建立词库，建立的词库软件会自动转换生成为 QuickKV 词库
@@ -449,9 +497,13 @@ KVTree 支持用 Markdown 文件无序列表树（大纲）建立词库，建立
 ```
 .
 ├── src/                    # 项目源代码总目录
-│   ├── main.py             # 极简入口启动脚本
+│   ├── main.py             # 桌面 GUI 入口脚本 (QuickKV.exe)
+│   ├── cli_main.py         # 命令行与本地 MCP 入口脚本 (qkv.exe)
 │   ├── main_controller.py  # 核心总控与信号调度中枢
-│   ├── core/               # 核心层 (配置、数据解析、状态)
+│   ├── app/                # CLI 与 MCP 共用的应用服务层（分发、幂等、确认门、领域处理器）
+│   ├── cli/                # 命令行解析、双路径执行客户端与格式化器
+│   ├── mcp/                # 本地 stdio MCP Server
+│   ├── core/               # 核心层 (配置、数据解析、状态、单实例 IPC)
 │   ├── services/           # 后台系统交互服务 (热键、后台钩子)
 │   ├── ui/                 # 图形界面层 (组件、无边框渲染、重绘)
 │   └── utils/              # 通用工具模块 (路径转换)
@@ -496,8 +548,8 @@ QuickKV 优先使用这个启动位置上次主动选定的资料库。未选择
     }
     Copy-Item LICENSE dist\QuickKV\LICENSE
     ```
-    *   `QuickKV.spec` 统一管理无控制台模式、Windows EXE 图标和运行时托盘图标。
-    *   发布 ZIP 必须包含根目录的 `LICENSE`。
+    *   `QuickKV.spec` 统一管理无控制台的 `QuickKV.exe`、控制台模式的 `qkv.exe`、Windows EXE 图标和运行时托盘图标，两份入口共享 `_internal/` 运行时。
+    *   发布 ZIP 必须包含根目录的 `LICENSE`，以及同目录的 `QuickKV.exe` 和 `qkv.exe`，不含任何测试、缓存或私人资料。
     *   用户级产生的文件（日志、数据、词库）在运行时分离在外部生成。
 
 3.  **获取结果**:

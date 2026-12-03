@@ -132,7 +132,15 @@ if __name__ == "__main__":
     app.setWindowIcon(QIcon(ICON_PATH))
 
     # Own the IPC endpoint before opening any files under the shared data root.
-    instance_manager = SingleInstanceManager(USER_DATA_DIR)
+    instance_manager = SingleInstanceManager(
+        USER_DATA_DIR,
+        instance_metadata={
+            "data_root": str(profile.root),
+            "profile_name": profile.name,
+            "profile_kind": profile.kind,
+            "program_root": get_base_path(),
+        },
+    )
     instance_result = instance_manager.acquire()
     if instance_result != SingleInstanceManager.OWNER:
         if instance_result == SingleInstanceManager.UNAVAILABLE:
@@ -189,6 +197,33 @@ if __name__ == "__main__":
     if not ensure_current_disclaimer_accepted(settings_manager, DISCLAIMER_REVISION):
         cleanup_after_startup_failure(controller)
         sys.exit(0)
+
+    # --- 绑定本地 CLI / MCP JSON IPC 命令处理器 ---
+    from app.context import AppContext
+    from app.handlers import build_default_dispatcher
+
+    _ipc_dispatcher = build_default_dispatcher()
+    _ipc_context = AppContext.create_online(
+        controller,
+        profile=profile,
+        profile_manager=profile_manager,
+        desktop_actions={
+            "schedule_stop": lambda: QTimer.singleShot(50, app.quit),
+            "schedule_restart": lambda: QTimer.singleShot(50, controller.perform_restart),
+        },
+    )
+
+    def _handle_ipc_command(request):
+        return _ipc_dispatcher.dispatch(
+            _ipc_context,
+            request.get("op"),
+            request.get("args"),
+            request_id=request.get("id"),
+            expected_data_root=request.get("expected_data_root"),
+            is_retry=bool(request.get("is_retry", False)),
+        )
+
+    instance_manager.set_command_handler(_handle_ipc_command)
 
     if settings_manager.shortcut_code_enabled:
         controller.shortcut_listener.start()
@@ -397,6 +432,85 @@ if __name__ == "__main__":
     menu.addSeparator()
 
     font_size_action = QAction("字体设置(&F)..."); font_size_action.triggered.connect(controller.set_font_size); menu.addAction(font_size_action)
+
+    # --- AI / CLI 本地控制权限 ---
+    cli_menu = QMenu("AI / CLI 控制权限")
+
+    def _make_cli_toggle(attr, action):
+        def _toggle():
+            previous = getattr(settings_manager, attr)
+            setattr(settings_manager, attr, action.isChecked())
+            if not settings_manager.save():
+                setattr(settings_manager, attr, previous)
+                action.setChecked(previous)
+                QMessageBox.warning(None, "保存失败", "无法保存 CLI 权限设置，已恢复原状态。")
+        return _toggle
+
+    cli_enabled_action = QAction("启用本地 CLI / MCP 控制", checkable=True)
+    cli_enabled_action.setChecked(settings_manager.cli_enabled)
+    cli_enabled_action.triggered.connect(_make_cli_toggle("cli_enabled", cli_enabled_action))
+    cli_menu.addAction(cli_enabled_action)
+    cli_menu.addSeparator()
+
+    cli_paste_action = QAction("允许落字（模拟粘贴）", checkable=True)
+    cli_paste_action.setChecked(settings_manager.cli_allow_paste_injection)
+    cli_paste_action.triggered.connect(_make_cli_toggle("cli_allow_paste_injection", cli_paste_action))
+    cli_menu.addAction(cli_paste_action)
+
+    cli_keys_action = QAction("允许模拟按键（输入模式）", checkable=True)
+    cli_keys_action.setChecked(settings_manager.cli_allow_key_simulation)
+    cli_keys_action.triggered.connect(_make_cli_toggle("cli_allow_key_simulation", cli_keys_action))
+    cli_menu.addAction(cli_keys_action)
+
+    cli_clip_action = QAction("允许读取剪贴板历史", checkable=True)
+    cli_clip_action.setChecked(settings_manager.cli_allow_clipboard_history_read)
+    cli_clip_action.triggered.connect(_make_cli_toggle("cli_allow_clipboard_history_read", cli_clip_action))
+    cli_menu.addAction(cli_clip_action)
+
+    cli_unattended_action = QAction("高影响操作免人工二次确认（谨慎开启）", checkable=True)
+    cli_unattended_action.setChecked(settings_manager.cli_allow_unattended_destructive)
+    cli_unattended_action.triggered.connect(_make_cli_toggle("cli_allow_unattended_destructive", cli_unattended_action))
+    cli_menu.addAction(cli_unattended_action)
+
+    cli_tty_confirm_action = QAction("允许交互终端审批高影响操作（默认关闭）", checkable=True)
+    cli_tty_confirm_action.setChecked(settings_manager.cli_allow_tty_confirm)
+    cli_tty_confirm_action.triggered.connect(_make_cli_toggle("cli_allow_tty_confirm", cli_tty_confirm_action))
+    cli_menu.addAction(cli_tty_confirm_action)
+
+    cli_menu.addSeparator()
+    review_confirmations_action = QAction("审核待确认的高影响操作…")
+
+    def _review_pending_confirmations():
+        pending = _ipc_context.confirmations.list_pending()
+        if not pending:
+            QMessageBox.information(None, "待确认操作", "当前没有等待人工确认的高影响操作。")
+            return
+        for rec in pending:
+            cid = rec["confirmation_id"]
+            msg = (
+                f"确认单：{cid}\n"
+                f"目标资料库：{profile.name} ({profile.root})\n"
+                f"操作：{rec.get('op')}\n"
+                f"影响摘要：{rec.get('impact_summary')}\n\n"
+                f"是否批准执行该操作？（批准后仅单次有效）"
+            )
+            box = QMessageBox()
+            box.setWindowTitle("QuickKV 高影响操作人工审核")
+            box.setIcon(QMessageBox.Warning)
+            box.setText(msg)
+            approve_btn = box.addButton("批准执行", QMessageBox.AcceptRole)
+            reject_btn = box.addButton("拒绝", QMessageBox.DestructiveRole)
+            box.addButton("稍后决定", QMessageBox.RejectRole)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked == approve_btn:
+                _ipc_context.confirmations.approve_by_user(cid, approver="desktop_ui")
+            elif clicked == reject_btn:
+                _ipc_context.confirmations.reject_by_user(cid, approver="desktop_ui")
+
+    review_confirmations_action.triggered.connect(_review_pending_confirmations)
+    cli_menu.addAction(review_confirmations_action)
+    menu.addMenu(cli_menu)
 
     # --- 帮助 ---
     menu.addSeparator()
