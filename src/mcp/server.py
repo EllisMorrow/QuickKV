@@ -34,7 +34,7 @@ def build_mcp_tools(dispatcher=None):
         props.setdefault("_data_root", {"type": "string", "description": "可选：指定隔离资料库绝对路径"})
         props.setdefault("_mode", {"type": "string", "enum": ["auto", "ipc", "offline"], "description": "可选：执行模式"})
         props.setdefault("_request_id", {"type": "string", "description": "可选：幂等请求 ID（超时重试时复用）"})
-        if spec.destructive or spec.op in ("word.batch", "profile.migrate"):
+        if spec.destructive or spec.op in ("word.batch", "profile.migrate", "comp.catalog.apply"):
             props.setdefault("confirmation_id", {"type": "string", "description": "高影响操作经用户亲自审批后获得的一次性确认单 ID"})
         tools.append({
             "name": tool_name,
@@ -48,10 +48,11 @@ class McpServer:
     def __init__(
         self,
         *,
-        default_mode="auto",
+        default_mode=None,
         profile_selector=None,
         data_root=None,
         timeout_ms=5000,
+        read_only=None,
         local_root=None,
         program_root=None,
         registry_dir=None,
@@ -63,6 +64,7 @@ class McpServer:
         self.profile_selector = profile_selector
         self.data_root = data_root
         self.timeout_ms = timeout_ms
+        self.read_only = read_only
         self.local_root = local_root
         self.program_root = program_root
         self.registry_dir = registry_dir
@@ -127,6 +129,7 @@ class McpServer:
                 data_root=data_root_override,
                 request_id=request_id,
                 timeout_ms=self.timeout_ms,
+                read_only=self.read_only,
                 local_root=self.local_root,
                 program_root=self.program_root,
                 registry_dir=self.registry_dir,
@@ -187,10 +190,11 @@ def _write_message(stream, payload, framing):
 
 def run_mcp_stdio_server(
     *,
-    default_mode="auto",
+    default_mode=None,
     profile_selector=None,
     data_root=None,
     timeout_ms=5000,
+    read_only=None,
     in_stream=None,
     out_stream=None,
 ):
@@ -199,6 +203,7 @@ def run_mcp_stdio_server(
         profile_selector=profile_selector,
         data_root=data_root,
         timeout_ms=timeout_ms,
+        read_only=read_only,
     )
     reader = in_stream if in_stream is not None else sys.stdin
     writer = out_stream if out_stream is not None else sys.stdout

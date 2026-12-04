@@ -31,7 +31,7 @@
 
 新建的初始资料库提供常用回复、8 个模块、29 个共享词组和 14 个片段。在「组合输入」里可从日常速记、任务管理、阅读学习等场景开始，也可以选择空白模块。预置内容可修改或删除。 [查看预置资源清单](docs/预置资源.md)
 
-**v2.1.0** 新增 `qkv.exe` 和本地 MCP（`qkv mcp`），方便 AI 与脚本调用 QuickKV。 [CLI 与 MCP 指南](#cli-与本地-mcp) · [查看更新说明](CHANGELOG.md#210)
+**v2.1.1** 修复 `comp option` / `comp group` CLI 路由问题，新增批量写入/声明式清单应用、`qkv batch`、`comp recognize` 批量校验与沙箱环境变量保护（`QKV_DATA_ROOT` / `QKV_MODE` / `QKV_READ_ONLY`）。 [CLI 与 MCP 指南](#cli-与本地-mcp) · [查看更新说明](CHANGELOG.md#211)
 
 ## 功能概览
 
@@ -511,8 +511,14 @@ qkv search xmrb --json
 qkv word add --parent "上线清单" --body "1. 备份\n2. 验证" --shortcut sxqd --alias "发布检查" --json
 qkv word update <entry_id> --parent "上线核对清单" --expected-revision <rev> --json
 
-# 预览组合输入识别结果（不落盘）
+# 预览组合输入识别结果（支持单文本、多 --file、--dir 批量目录、--kv-only 降噪与 --summary-only）
 qkv comp recognize --text "- 日期：20310408 状态:上线核对清单" --json
+qkv comp recognize --dir "D:\Notes" --kv-only --strict-prefix-order --summary-only --json
+
+# 批量写入词组选项、声明式应用词库清单或单进程 JSONL 批处理
+qkv comp option batch-add <group_id> --file options.json --skip-duplicates --json
+qkv comp catalog apply --file catalog.json --dry-run --json
+Get-Content ops.jsonl | qkv batch --stdin --stop-on-error --json
 
 # 受控落字并等待机器可读终态（keys_sent / cancelled / failed 及原因）
 qkv output paste --entry-id <entry_id> --allow-inject --wait --json
@@ -532,10 +538,10 @@ qkv output paste-status <operation_id> --json
 }
 ```
 
-**资料库选择与授权边界：**
+**资料库选择、沙箱环境变量与授权边界：**
 
 - **默认使用当前资料库**：桌面端运行时，自动跟随当前正在使用的资料库并通过本地单用户 IPC 实时刷新；桌面端未运行时，沿用这套安装下次启动会打开的默认资料库并持有相同互斥锁离线执行。
-- **指定其他资料库**：使用 `--profile <名称|ID|绝对路径>` 或 `--data-root <绝对路径>`（MCP 工具可通过 `_profile` / `_data_root` 覆盖）。若同时运行多个不同资料库的桌面实例且未显式指定，会拒绝猜测并列出各实例供选择。超时重试同一 `--request-id` 时会强制锁回原资料库，防止桌面切库导致错写。
+- **指定其他资料库与沙箱锁定**：全局参数（`--json`、`--profile`、`--data-root`、`--mode`、`--read-only` 等）既可放在子命令前也可放在末尾（MCP 可通过 `_profile` / `_data_root` 覆盖）。自动化与测试脚本还可用环境变量 `QKV_DATA_ROOT`、`QKV_MODE`（`auto`/`ipc`/`offline`）、`QKV_READ_ONLY=1` 锁定隔离目录或只读模式，防止漏传参数时误改正式库。若同时运行多个不同资料库的桌面实例且未显式指定，会拒绝猜测并列出各实例供选择；超时重试同一 `--request-id` 时会强制锁回原资料库。
 - **敏感能力与高影响操作授权**：在系统托盘 **「AI / CLI 控制权限」** 中分别管理以下默认关闭的开关（AI 无法通过配置命令自行开启）：
   - `允许落字（模拟粘贴）`、`允许模拟按键（输入模式）`、`允许读取剪贴板历史`、`允许交互终端审批高影响操作`、`高影响操作免人工二次确认`。
   - 批量删除、清空剪贴板、覆盖恢复备份、资料库迁移等高影响操作即使传入 `--yes` 也会先返回影响摘要与一次性确认单 `confirmation_id`，默认须由用户本人在桌面托盘 **「审核待确认的高影响操作…」** 批准后单次执行。

@@ -7,13 +7,19 @@ import sys
 import time
 from uuid import uuid4
 
+from app.dispatcher import is_write_or_side_effect_op
 from app.protocol import (
     AppError,
     build_error_envelope,
     build_success_envelope,
 )
 from app.request_binding import lookup_request_binding, save_request_binding
-from app.target_resolver import resolve_target
+from app.target_resolver import (
+    get_env_data_root,
+    get_env_mode,
+    is_env_read_only,
+    resolve_target,
+)
 from core.data_profiles import path_key
 from core.single_instance import (
     IPC_PROTOCOL_VERSION,
@@ -322,16 +328,62 @@ def _send_online_ipc(
     )
 
 
+def _resolve_effective_mode(mode):
+    if mode is None:
+        env_mode = get_env_mode()
+        return env_mode if env_mode is not None else "auto"
+    val = str(mode).strip().lower()
+    if val not in ("auto", "ipc", "offline"):
+        raise AppError(
+            "INVALID_ARGUMENT",
+            f"不支持的运行模式：{mode}（仅支持 auto/ipc/offline）",
+            mutated=False,
+            details={"expected_values": ["auto", "ipc", "offline"]},
+        )
+    return val
+
+
+def _resolve_effective_read_only(read_only):
+    if read_only is True:
+        return True
+    if read_only is False:
+        return is_env_read_only()
+    return is_env_read_only()
+
+
+def _check_read_only_client_gate(op, dispatcher=None):
+    """Fail-closed before IPC or offline lock if read_only is enabled and op has side effects."""
+    if op == "app.start":
+        raise AppError(
+            "POLICY_DENIED",
+            "当前处于只读模式（QKV_READ_ONLY=1 / --read-only），已拒绝写操作或有副作用操作：app.start",
+            mutated=False,
+            details={"read_only": True, "op": op},
+            hint="取消 QKV_READ_ONLY 或移除 --read-only 后再执行此操作。",
+        )
+    _, disp = _load_offline_runtime(dispatcher)
+    spec = disp.get(op)
+    if spec is None or is_write_or_side_effect_op(spec, op):
+        raise AppError(
+            "POLICY_DENIED",
+            f"当前处于只读模式（QKV_READ_ONLY=1 / --read-only），已拒绝写操作或有副作用操作：{op}",
+            mutated=False,
+            details={"read_only": True, "op": op},
+            hint="取消 QKV_READ_ONLY 或移除 --read-only 后再执行此操作。",
+        )
+
+
 def execute_command(
     op,
     args=None,
     *,
-    mode="auto",
+    mode=None,
     profile_selector=None,
     data_root=None,
     request_id=None,
     timeout_ms=5000,
     auto_start=False,
+    read_only=None,
     local_root=None,
     program_root=None,
     registry_dir=None,
@@ -343,19 +395,35 @@ def execute_command(
     args = dict(args) if isinstance(args, dict) else {}
     explicit_req_id = str(request_id).strip() if request_id else ""
     req_id = explicit_req_id or uuid4().hex
-    if mode not in ("auto", "ipc", "offline"):
+    try:
+        effective_mode = _resolve_effective_mode(mode)
+        effective_read_only = _resolve_effective_read_only(read_only)
+    except AppError as err:
         return build_error_envelope(
             command=str(op),
-            mode=str(mode),
+            mode=str(mode or "auto"),
             profile=None,
             request_id=req_id,
-            error=AppError("INVALID_ARGUMENT", f"不支持的运行模式：{mode}（仅支持 auto/ipc/offline）", mutated=False),
+            error=err,
         )
+    mode = effective_mode
 
-    # Keep isolated QUICKKV_DATA_ROOT runs completely out of real %LOCALAPPDATA%\QuickKV\Runtime
+    if effective_read_only:
+        try:
+            _check_read_only_client_gate(str(op), dispatcher=dispatcher)
+        except AppError as err:
+            return build_error_envelope(
+                command=str(op),
+                mode=mode,
+                profile=None,
+                request_id=req_id,
+                error=err,
+            )
+
+    # Keep isolated QKV_DATA_ROOT / QUICKKV_DATA_ROOT runs completely out of real %LOCALAPPDATA%\QuickKV\Runtime
     effective_registry_dir = registry_dir
     if effective_registry_dir is None and os.environ.get("QUICKKV_RUNTIME_DIR") is None:
-        isolated_root = data_root if data_root is not None else os.environ.get("QUICKKV_DATA_ROOT")
+        isolated_root = data_root if data_root is not None else get_env_data_root()
         if isolated_root is not None:
             effective_registry_dir = os.path.join(os.path.abspath(isolated_root), "用户数据")
 
@@ -500,7 +568,13 @@ def execute_command(
             )
             ctx = AppContext.create_offline(target)
             result_env = disp.dispatch(
-                ctx, op, args, request_id=req_id, expected_data_root=target.data_root, is_retry=is_retry
+                ctx,
+                op,
+                args,
+                request_id=req_id,
+                expected_data_root=target.data_root,
+                is_retry=is_retry,
+                read_only=effective_read_only,
             )
             if target.resolution_source == "request_id_locked" and isinstance(result_env.get("profile"), dict):
                 result_env["profile"] = dict(result_env["profile"], resolution="request_id_locked")
@@ -526,7 +600,13 @@ def execute_command(
                 )
                 ctx = AppContext.create_offline(target)
                 result_env = disp.dispatch(
-                    ctx, op, args, request_id=req_id, expected_data_root=target.data_root, is_retry=is_retry
+                    ctx,
+                    op,
+                    args,
+                    request_id=req_id,
+                    expected_data_root=target.data_root,
+                    is_retry=is_retry,
+                    read_only=effective_read_only,
                 )
                 if target.resolution_source == "request_id_locked" and isinstance(result_env.get("profile"), dict):
                     result_env["profile"] = dict(result_env["profile"], resolution="request_id_locked")
@@ -551,3 +631,283 @@ def execute_command(
         socket_factory=socket_factory, ownership_factory=ownership_factory,
         registry_dir=effective_registry_dir, is_retry=is_retry,
     )
+
+
+def execute_batch(
+    requests,
+    *,
+    mode=None,
+    profile_selector=None,
+    data_root=None,
+    timeout_ms=5000,
+    auto_start=False,
+    read_only=None,
+    stop_on_error=False,
+    local_root=None,
+    program_root=None,
+    registry_dir=None,
+    socket_factory=None,
+    ownership_factory=None,
+    dispatcher=None,
+):
+    """Execute a sequence of {op, args?, request_id?} calls reusing one locked target/connection."""
+    batch_req_id = uuid4().hex
+    if not isinstance(requests, list) or not requests:
+        return build_error_envelope(
+            command="batch",
+            mode=str(mode or "auto"),
+            profile=None,
+            request_id=batch_req_id,
+            error=AppError(
+                "INVALID_ARGUMENT",
+                "batch 输入必须为非空 JSONL 或 JSON 对象数组（每项需包含 op 字段）。",
+                mutated=False,
+                details={"expected_params": ["op", "args", "request_id"]},
+            ),
+        )
+
+    normalized = []
+    for idx, item in enumerate(requests):
+        if not isinstance(item, dict) or not str(item.get("op") or "").strip():
+            return build_error_envelope(
+                command="batch",
+                mode=str(mode or "auto"),
+                profile=None,
+                request_id=batch_req_id,
+                error=AppError(
+                    "INVALID_ARGUMENT",
+                    f"第 {idx} 项批处理请求缺少有效的 op 字段。",
+                    mutated=False,
+                    details={"index": idx, "expected_params": ["op", "args", "request_id"]},
+                ),
+            )
+        raw_args = item.get("args")
+        if raw_args is None:
+            raw_args = {}
+        elif not isinstance(raw_args, dict):
+            return build_error_envelope(
+                command="batch",
+                mode=str(mode or "auto"),
+                profile=None,
+                request_id=batch_req_id,
+                error=AppError(
+                    "INVALID_ARGUMENT",
+                    f"第 {idx} 项批处理请求的 args 必须为 JSON 对象。",
+                    mutated=False,
+                    details={"index": idx, "op": item.get("op")},
+                ),
+            )
+        normalized.append({
+            "index": idx,
+            "op": str(item["op"]).strip(),
+            "args": dict(raw_args),
+            "request_id": str(item["request_id"]).strip() if item.get("request_id") else uuid4().hex,
+        })
+
+    try:
+        effective_mode = _resolve_effective_mode(mode)
+        effective_read_only = _resolve_effective_read_only(read_only)
+    except AppError as err:
+        return build_error_envelope(
+            command="batch",
+            mode=str(mode or "auto"),
+            profile=None,
+            request_id=batch_req_id,
+            error=err,
+        )
+
+    effective_registry_dir = registry_dir
+    if effective_registry_dir is None and os.environ.get("QUICKKV_RUNTIME_DIR") is None:
+        isolated_root = data_root if data_root is not None else get_env_data_root()
+        if isolated_root is not None:
+            effective_registry_dir = os.path.join(os.path.abspath(isolated_root), "用户数据")
+
+    try:
+        target = resolve_target(
+            profile_selector=profile_selector,
+            data_root_override=data_root,
+            local_root=local_root,
+            program_root=program_root,
+            registry_dir=registry_dir,
+            socket_factory=socket_factory,
+            ownership_factory=ownership_factory,
+        )
+    except AppError as err:
+        return build_error_envelope(
+            command="batch",
+            mode=effective_mode,
+            profile=None,
+            request_id=batch_req_id,
+            error=err,
+        )
+
+    def _finalize(exec_mode, results, stopped_early):
+        succeeded = sum(1 for r in results if r["ok"])
+        failed = len(results) - succeeded
+        any_mutated = any(
+            (r["ok"] and r.get("_mutating"))
+            or (not r["ok"] and (r.get("error") or {}).get("mutated") in (True, "unknown"))
+            for r in results
+        )
+        clean_results = [{k: v for k, v in r.items() if k != "_mutating"} for r in results]
+        payload = {
+            "total": len(normalized),
+            "executed": len(clean_results),
+            "succeeded": succeeded,
+            "failed": failed,
+            "stopped_early": stopped_early,
+            "results": clean_results,
+        }
+        if failed == 0:
+            return build_success_envelope(
+                command="batch",
+                mode=exec_mode,
+                profile=target.to_profile_dict(),
+                request_id=batch_req_id,
+                data=payload,
+            )
+        first_err = next((r["error"] for r in clean_results if not r["ok"] and r.get("error")), {})
+        return build_error_envelope(
+            command="batch",
+            mode=exec_mode,
+            profile=target.to_profile_dict(),
+            request_id=batch_req_id,
+            error=AppError(
+                first_err.get("code", "INTERNAL_ERROR"),
+                f"批处理完成，但有 {failed}/{len(clean_results)} 项失败（首个错误：{first_err.get('message', '')}）。",
+                mutated=any_mutated,
+                details=payload,
+            ),
+        )
+
+    def _run_ipc_sequence():
+        results = []
+        stopped_early = False
+        _, disp = _load_offline_runtime(dispatcher)
+        for item in normalized:
+            op = item["op"]
+            spec = disp.get(op)
+            if effective_read_only:
+                try:
+                    _check_read_only_client_gate(op, dispatcher=disp)
+                except AppError as err:
+                    results.append({
+                        "index": item["index"],
+                        "op": op,
+                        "request_id": item["request_id"],
+                        "ok": False,
+                        "error": err.to_dict(),
+                    })
+                    if stop_on_error:
+                        stopped_early = True
+                        break
+                    continue
+            env = _send_online_ipc(
+                target,
+                op,
+                item["args"],
+                request_id=item["request_id"],
+                timeout_ms=timeout_ms,
+                socket_factory=socket_factory,
+                ownership_factory=ownership_factory,
+                registry_dir=effective_registry_dir,
+                is_retry=False,
+            )
+            entry = {
+                "index": item["index"],
+                "op": op,
+                "request_id": item["request_id"],
+                "ok": bool(env.get("ok")),
+                "_mutating": bool(spec and spec.mutating),
+            }
+            if entry["ok"]:
+                entry["data"] = env.get("data")
+                if env.get("warnings"):
+                    entry["warnings"] = env["warnings"]
+            else:
+                entry["error"] = env.get("error")
+            results.append(entry)
+            if not entry["ok"] and stop_on_error:
+                stopped_early = True
+                break
+        return _finalize("ipc", results, stopped_early)
+
+    def _run_offline_sequence(exec_mode):
+        with acquire_exclusive_lock(target.user_data_dir, ownership_factory=ownership_factory) as acquired:
+            if acquired is False:
+                if exec_mode == "offline":
+                    return build_error_envelope(
+                        command="batch",
+                        mode="offline",
+                        profile=target.to_profile_dict(),
+                        request_id=batch_req_id,
+                        error=AppError(
+                            "INSTANCE_RUNNING_CONFLICT",
+                            "目标资料库正由运行中的 QuickKV 桌面端占有，offline 模式已拒绝直接读写磁盘。",
+                            mutated=False,
+                            hint="请改用 --mode auto 或 --mode ipc 通过桌面端安全执行。",
+                        ),
+                    )
+                return None
+            if acquired is not True:
+                return build_error_envelope(
+                    command="batch",
+                    mode=exec_mode,
+                    profile=target.to_profile_dict(),
+                    request_id=batch_req_id,
+                    error=AppError("STORAGE_ERROR", "无法安全获取目标资料库独占锁，批处理已中止。", mutated=False),
+                )
+            AppContext, disp = _load_offline_runtime(dispatcher)
+            ctx = AppContext.create_offline(target)
+            results = []
+            stopped_early = False
+            for item in normalized:
+                op = item["op"]
+                spec = disp.get(op)
+                env = disp.dispatch(
+                    ctx,
+                    op,
+                    item["args"],
+                    request_id=item["request_id"],
+                    expected_data_root=target.data_root,
+                    is_retry=False,
+                    read_only=effective_read_only,
+                )
+                entry = {
+                    "index": item["index"],
+                    "op": op,
+                    "request_id": item["request_id"],
+                    "ok": bool(env.get("ok")),
+                    "_mutating": bool(spec and spec.mutating),
+                }
+                if entry["ok"]:
+                    entry["data"] = env.get("data")
+                    if env.get("warnings"):
+                        entry["warnings"] = env["warnings"]
+                else:
+                    entry["error"] = env.get("error")
+                results.append(entry)
+                if not entry["ok"] and stop_on_error:
+                    stopped_early = True
+                    break
+            return _finalize("offline", results, stopped_early)
+
+    if effective_mode == "ipc":
+        if auto_start and probe_ownership_held(target.user_data_dir, ownership_factory=ownership_factory) is False:
+            try:
+                start_desktop_instance(target, wait=True, wait_timeout_ms=max(timeout_ms, 10000), socket_factory=socket_factory)
+            except AppError as err:
+                return build_error_envelope(command="batch", mode="ipc", profile=target.to_profile_dict(), request_id=batch_req_id, error=err)
+        return _run_ipc_sequence()
+
+    if effective_mode == "auto" and target.live_instance is not None:
+        return _run_ipc_sequence()
+
+    if effective_mode == "offline":
+        return _run_offline_sequence("offline")
+
+    # Auto mode without pre-discovered live instance: try offline lock first, else fall back to IPC
+    offline_res = _run_offline_sequence("auto")
+    if offline_res is not None:
+        return offline_res
+    return _run_ipc_sequence()

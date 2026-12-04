@@ -1,5 +1,18 @@
 # QuickKV 更新日志
 
+## 2.1.1
+
+- 修复 `qkv comp option add/delete` 与 `qkv comp group get/update/delete` 因子命令内部字段名冲突导致的路由异常，并新增 `comp.option.update`（`qkv comp option update`）完善词组选项增删改链路。
+- 新增 3 项批量写入与批处理能力，大幅降低大规模构建与自动化耗时：
+  - `comp.option.batch_add`（`qkv comp option batch-add`）：单次向词组批量添加词汇/分类并在末尾统一原子发布专用词库；
+  - `comp.catalog.apply`（`qkv comp catalog apply`）：声明式幂等应用词组、选项与模块清单，支持 `--dry-run` 差异预览、按名称/ID 交叉引用、整包校验回滚与 `--prune` 人工审批删除；
+  - `qkv batch --stdin`（亦支持 `--file` / `--json-ops`）：单进程顺序执行多条 JSONL / JSON 数组命令，复用单次离线锁或锁定 IPC 目标。
+- 增强 `comp.recognize` 批量校验与规范检查能力：
+  - 支持 `--dir` / 多 `--file` 批量扫描目录，新增 `--summary-only` 输出精简统计与去重汇总；
+  - 在识别结果中新增 `prefix_order_canonical` 标识与 `--strict-prefix-order` 严格顺序开关（乱序多前缀降级为待确认，桌面默认容错行为不变）；
+  - 新增 `--kv-only` 与 `--ignore-markdown`，过滤 YAML frontmatter、标题、表格、引用块、代码块、链接、HTML 锚点及普通叙述正文噪声。
+- 改进 CLI 易用性与沙箱防误写：支持全局参数（`--json`、`--data-root`、`--mode`、`--read-only` 等）置于命令末尾；`INVALID_ARGUMENT` 自动附带 `expected_params` 提示；新增 `QKV_DATA_ROOT`、`QKV_MODE`、`QKV_READ_ONLY=1` 沙箱环境变量保护。
+
 ## 2.1.0
 
 - 新增本地命令行工具 `qkv.exe` 与共用业务层的本地 stdio MCP Server（`qkv mcp`），面向 AI Agent 与自动化脚本开放查词、词条与词库管理、模板与转写、连续联想、组合输入、剪贴板记忆、资料库与配置控制等能力。

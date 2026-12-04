@@ -14,6 +14,41 @@ from core.template_renderer import TemplateRenderError
 from core.transcription import TranscriptionError
 
 
+SIDE_EFFECT_OPS = frozenset({
+    "app.start",
+    "app.stop",
+    "app.restart",
+    "ui.show",
+    "ui.hide",
+    "ui.toggle",
+    "output.copy",
+    "output.paste",
+    "continuous.draft.copy",
+    "continuous.draft.submit",
+})
+
+
+def extract_expected_params(spec):
+    """Extract ordered parameter names and required parameter names from a CommandSpec schema."""
+    if spec is None or not isinstance(spec.params_schema, dict):
+        return [], []
+    props = spec.params_schema.get("properties")
+    if not isinstance(props, dict) or not props:
+        return [], []
+    required = [str(k) for k in (spec.params_schema.get("required") or ()) if k in props]
+    ordered = list(required) + [str(k) for k in props.keys() if k not in required]
+    return ordered, required
+
+
+def is_write_or_side_effect_op(spec, op_name=None):
+    name = op_name or (spec.op if spec is not None else "")
+    if name in SIDE_EFFECT_OPS:
+        return True
+    if spec is None:
+        return False
+    return bool(spec.mutating or spec.destructive)
+
+
 class CommandDispatcher:
     def __init__(self):
         self._commands = {}
@@ -29,7 +64,17 @@ class CommandDispatcher:
     def list_specs(self):
         return [self._commands[key] for key in sorted(self._commands.keys())]
 
-    def dispatch(self, ctx, op, args=None, *, request_id=None, expected_data_root=None, is_retry=False):
+    def dispatch(
+        self,
+        ctx,
+        op,
+        args=None,
+        *,
+        request_id=None,
+        expected_data_root=None,
+        is_retry=False,
+        read_only=False,
+    ):
         args = dict(args) if isinstance(args, dict) else {}
         spec = self._commands.get(op)
         if spec is None:
@@ -50,6 +95,14 @@ class CommandDispatcher:
         idempotency_active = False
         try:
             ctx.check_expected_data_root(expected_data_root)
+            if read_only and is_write_or_side_effect_op(spec, op):
+                raise AppError(
+                    "POLICY_DENIED",
+                    f"当前处于只读模式（QKV_READ_ONLY=1 / --read-only），已拒绝写操作或有副作用操作：{op}",
+                    mutated=False,
+                    details={"read_only": True, "op": op},
+                    hint="取消 QKV_READ_ONLY 或移除 --read-only 后再执行写入操作。",
+                )
             if not spec.bypass_cli_disabled:
                 ctx.check_cli_enabled()
             if spec.online_only:
@@ -89,6 +142,12 @@ class CommandDispatcher:
             return envelope
 
         except AppError as err:
+            if err.code == "INVALID_ARGUMENT" and "expected_params" not in err.details:
+                expected_params, required_params = extract_expected_params(spec)
+                if expected_params:
+                    err.details["expected_params"] = expected_params
+                if required_params and "required_params" not in err.details:
+                    err.details["required_params"] = required_params
             if idempotency_active:
                 if err.mutated is False:
                     ctx.idempotency.abort(request_id)

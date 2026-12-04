@@ -12,9 +12,32 @@ from core.composition.boundaries import BOUNDARY_CHARS, UNKNOWN_PART, expression
 
 FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)?(?:[-+*][ \t]+)?([\x60~]{3,})")
 INLINE = re.compile(r"\\.|\x60+|!\[\[|!?\[|<|\{\{|(?:https?|file)://[^\s<>，。；！？、]+", re.IGNORECASE)
+HEADING_LINE = re.compile(r"^[ \t]*#{1,6}(?:[ \t]+|$)")
+HR_LINE = re.compile(r"^[ \t]*(?:[-*_][ \t]*){3,}$")
+TABLE_LINE = re.compile(r"^[ \t]*\|.*\|[ \t]*$")
+BLOCKQUOTE_LINE = re.compile(r"^[ \t]*>")
+HTML_ANCHOR_SPAN = re.compile(r"<a\b[^>]*>.*?</a>", re.IGNORECASE | re.DOTALL)
 NUMERIC_FORMAT = {"%Y": r"\d{4}", "%y": r"\d{2}", "%m": r"\d{2}", "%d": r"\d{2}",
                   "%H": r"\d{2}", "%M": r"\d{2}", "%S": r"\d{2}"}
 SIMPLE_UNKNOWN = re.compile(r"[^+\s,，、；;。:：]{1,36}$")
+
+
+def is_modifier_order_canonical(choices, ordered_group_ids):
+    """Return True iff recognized modifier group IDs appear in strictly increasing declaration order."""
+    if not choices or not ordered_group_ids:
+        return True
+    positions = []
+    for choice in choices:
+        gid = getattr(choice, "group_id", "")
+        if not gid:
+            continue
+        try:
+            positions.append(ordered_group_ids.index(gid))
+        except ValueError:
+            return False
+    if len(positions) <= 1:
+        return True
+    return all(positions[i] < positions[i + 1] for i in range(len(positions) - 1))
 
 
 @dataclass(frozen=True)
@@ -24,6 +47,7 @@ class Interpretation:
     suffixes: tuple[Choice, ...] = ()
     suggested_group: str = ""
     requires_confirmation: bool = False
+    prefix_order_canonical: bool = True
 
     @property
     def certain(self):
@@ -127,19 +151,58 @@ def protected_inline(text):
         pos = end
 
 
-def position_parts(text):
-    protected = iter(protected_inline(text))
+def _protected_inline_spans(text, *, ignore_markdown=False):
+    spans = list(protected_inline(text))
+    if ignore_markdown:
+        for match in HTML_ANCHOR_SPAN.finditer(text):
+            spans.append(match.span())
+        if not spans:
+            return ()
+        spans.sort()
+        merged = [spans[0]]
+        for start, end in spans[1:]:
+            prev_start, prev_end = merged[-1]
+            if start <= prev_end:
+                merged[-1] = (prev_start, max(prev_end, end))
+            else:
+                merged.append((start, end))
+        return merged
+    return spans
+
+
+def _frontmatter_end_line(lines):
+    """Return the index after closing YAML frontmatter line, or 0 if none."""
+    if not lines or lines[0].strip() != "---":
+        return 0
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() in ("---", "..."):
+            return idx + 1
+    return 0
+
+
+def position_parts(text, *, ignore_markdown=False):
+    protected = iter(_protected_inline_spans(text, ignore_markdown=ignore_markdown))
     hidden = next(protected, None)
     position = 0
     closing_fence = None
-    for line in text.split("\n"):
+    lines = text.split("\n")
+    skip_until_line = _frontmatter_end_line(lines) if ignore_markdown else 0
+    for line_idx, line in enumerate(lines):
         fence = FENCE.match(line)
         end = position + len(line)
-        if closing_fence:
+        if line_idx < skip_until_line:
+            pass
+        elif closing_fence:
             if fence and set(fence[1]) == {closing_fence[0]} and len(fence[1]) >= closing_fence[1]:
                 closing_fence = None
         elif fence and len(set(fence[1])) == 1:
             closing_fence = (fence[1][0], len(fence[1]))
+        elif ignore_markdown and (
+                HEADING_LINE.match(line)
+                or HR_LINE.match(line)
+                or TABLE_LINE.match(line)
+                or BLOCKQUOTE_LINE.match(line)):
+            pass
         elif not re.match(r"^\s*\[.+\]:\s*", line) and not (
                 line.startswith(("\t", "    ")) and not re.match(r"^[ \t]*(?:[-+*]|\d+[.)])[ \t]+", line)):
             visible = position
@@ -262,7 +325,7 @@ class Recognizer:
         walk(text, (), set())
         return results
 
-    def interpret(self, text, *, contextual=False):
+    def interpret(self, text, *, contextual=False, strict_prefix_order=False):
         if len(text) > 100 or not text:
             return ()
         cut = [match.start() for match in re.finditer(r"\+", text)]
@@ -284,17 +347,31 @@ class Recognizer:
                     parts = self.modifiers(text[:start-1], group.prefixes) if start else [()]
                     others = self.modifiers(text[end+1:], group.suffixes) if end < len(text) else [()]
                     for pre in parts:
+                        canonical_pre = is_modifier_order_canonical(pre, group.prefixes)
                         for post in others:
                             recognized_sides = sum(bool(c.group_id) for c in pre + post)
                             if len(known) >= 32:
                                 return tuple(dict.fromkeys(known))
                             for main in candidates:
                                 if contextual or recognized_sides:
-                                    known.append(Interpretation(main, pre, post))
+                                    known.append(Interpretation(
+                                        main,
+                                        pre,
+                                        post,
+                                        requires_confirmation=bool(strict_prefix_order and not canonical_pre),
+                                        prefix_order_canonical=canonical_pre,
+                                    ))
                             if not candidates and pre and post and all(c.group_id for c in pre + post):
-                                tentative.append(Interpretation(Choice(main_text), pre, post, group.id))
+                                tentative.append(Interpretation(
+                                    Choice(main_text),
+                                    pre,
+                                    post,
+                                    group.id,
+                                    prefix_order_canonical=canonical_pre,
+                                ))
         if known and not (cut and all(
-                self.by_id[item.main.group_id].kind == "timestamp" and not item.certain for item in known)):
+                self.by_id[item.main.group_id].kind == "timestamp"
+                and not item.certain and item.prefix_order_canonical for item in known)):
             best = max(sum(bool(c.group_id) for c in x.prefixes + x.suffixes) for x in known)
             return tuple(dict.fromkeys(x for x in known if sum(bool(c.group_id) for c in x.prefixes + x.suffixes) == best))
         if tentative:
@@ -331,15 +408,28 @@ class Recognizer:
                 choices.append(Interpretation(main, prefix, suffix, requires_confirmation=True))
         return tuple(choices)
 
-    def scan(self, document, bounds=None, *, structured=False, contextual_spans=()):
+    def scan(
+        self,
+        document,
+        bounds=None,
+        *,
+        structured=False,
+        contextual_spans=(),
+        strict_prefix_order=False,
+        kv_only=False,
+        ignore_markdown=False,
+    ):
         results = []
         start, end = bounds or (0, len(document.text))
         existing = iter(document.tokens)
         token = next(existing, None)
-        for line_offset, part in position_parts(document.text):
+        filter_markdown = bool(ignore_markdown or kv_only)
+        for line_offset, part in position_parts(document.text, ignore_markdown=filter_markdown):
             if line_offset + len(part) <= start or line_offset >= end:
                 continue
             for offset, literal, contextual, field in expression_spans(part, include_keys=structured):
+                if kv_only and not field:
+                    continue
                 position = line_offset + offset
                 limit = position + len(literal)
                 if position < start or limit > end:
@@ -350,7 +440,11 @@ class Recognizer:
                     continue
                 exact = structured and ((position, limit) == (start, end)
                                         or (position, limit, literal) in contextual_spans)
-                choices = self.interpret(literal, contextual=contextual or exact)
+                choices = self.interpret(
+                    literal,
+                    contextual=contextual or exact,
+                    strict_prefix_order=strict_prefix_order,
+                )
                 if (not choices and structured and field
                         and (SIMPLE_UNKNOWN.fullmatch(literal) or (len(literal) <= 36 and UNKNOWN_PART.fullmatch(literal)))
                         and any(c.isalnum() for c in literal)

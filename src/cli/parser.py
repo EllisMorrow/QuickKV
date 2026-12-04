@@ -64,14 +64,94 @@ def _split_csv(raw):
     return [part.strip() for part in str(raw).split(",") if part.strip()]
 
 
+def _read_jsonl_or_json_requests(inline_text=None, file_path=None, from_stdin=False):
+    raw = _read_text_input(inline_text, file_path, from_stdin)
+    if raw is None or not str(raw).strip():
+        raise AppError(
+            "INVALID_ARGUMENT",
+            "batch 必须通过 --stdin、--file 或 --json-ops 提供非空 JSONL 或 JSON 数组。",
+            mutated=False,
+            details={"expected_params": ["--stdin", "--file", "--json-ops"]},
+        )
+    text = str(raw).strip()
+    if text.startswith("[") or (text.startswith("{") and "\n" not in text):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return parsed
+            if isinstance(parsed, dict):
+                if isinstance(parsed.get("requests"), list):
+                    return parsed["requests"]
+                if "op" in parsed:
+                    return [parsed]
+        except json.JSONDecodeError:
+            pass
+    # Try whole-document JSON object/array first (handles multi-line pretty JSON)
+    if text.startswith("[") or text.startswith("{"):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return parsed
+            if isinstance(parsed, dict):
+                if isinstance(parsed.get("requests"), list):
+                    return parsed["requests"]
+                if "op" in parsed:
+                    return [parsed]
+        except json.JSONDecodeError:
+            pass
+    # Parse JSONL: one JSON object per non-empty line
+    items = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            raise AppError("INVALID_ARGUMENT", f"batch 第 {line_no} 行 JSON 解析失败：{exc}", mutated=False) from exc
+        if not isinstance(obj, dict):
+            raise AppError("INVALID_ARGUMENT", f"batch 第 {line_no} 行必须为 JSON 对象。", mutated=False)
+        items.append(obj)
+    return items
+
+
+def _detect_ui_show_command(raw_argv, bool_flags, value_flags):
+    """Detect whether positional tokens invoke ``ui show`` regardless of global flag placement."""
+    positionals = []
+    i = 0
+    while i < len(raw_argv):
+        tok = raw_argv[i]
+        if tok == "--":
+            break
+        if tok in bool_flags:
+            i += 1
+            continue
+        if tok in value_flags or tok == "--mode":
+            i += 2
+            continue
+        if any(tok.startswith(flag + "=") for flag in (*value_flags, "--mode")):
+            i += 1
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        positionals.append(tok)
+        if len(positionals) >= 2:
+            break
+        i += 1
+    return len(positionals) >= 2 and positionals[0] == "ui" and positionals[1] == "show"
+
+
 def hoist_global_flags(raw_argv):
-    """Allow common global flags (e.g. --json, --profile) after subcommands too."""
-    bool_flags = {"--json", "--human", "--compact", "--verbose", "--start"}
+    """Allow global flags (--json, --data-root, --mode, --profile, --read-only, etc.) anywhere."""
+    bool_flags = {"--json", "--human", "--compact", "--verbose", "--start", "--read-only"}
     value_flags = {"--profile", "--data-root", "--request-id", "--timeout", "--confirm-id"}
+    ui_show_modes = {"search", "continuous", "composition"}
+    is_ui_show = _detect_ui_show_command(raw_argv, bool_flags, value_flags)
+
     hoisted = []
     rest = []
     i = 0
-    is_ui_show = len(raw_argv) >= 2 and "ui" in raw_argv[:3] and "show" in raw_argv[:4]
     while i < len(raw_argv):
         tok = raw_argv[i]
         if tok == "--":
@@ -81,7 +161,7 @@ def hoist_global_flags(raw_argv):
             hoisted.append(tok)
             i += 1
             continue
-        if tok in value_flags or (tok == "--mode" and not is_ui_show):
+        if tok in value_flags:
             hoisted.append(tok)
             if i + 1 < len(raw_argv):
                 hoisted.append(raw_argv[i + 1])
@@ -89,10 +169,32 @@ def hoist_global_flags(raw_argv):
             else:
                 i += 1
             continue
-        matched_eq = next(
-            (flag for flag in (*value_flags, *(() if is_ui_show else ("--mode",))) if tok.startswith(flag + "=")),
-            None,
-        )
+        if tok == "--mode":
+            next_val = raw_argv[i + 1] if i + 1 < len(raw_argv) else None
+            if is_ui_show and next_val in ui_show_modes:
+                rest.append(tok)
+                if next_val is not None:
+                    rest.append(next_val)
+                    i += 2
+                else:
+                    i += 1
+                continue
+            hoisted.append(tok)
+            if next_val is not None:
+                hoisted.append(next_val)
+                i += 2
+            else:
+                i += 1
+            continue
+        if tok.startswith("--mode="):
+            mode_val = tok.split("=", 1)[1]
+            if is_ui_show and mode_val in ui_show_modes:
+                rest.append(tok)
+            else:
+                hoisted.append(tok)
+            i += 1
+            continue
+        matched_eq = next((flag for flag in value_flags if tok.startswith(flag + "=")), None)
         if matched_eq is not None:
             hoisted.append(tok)
             i += 1
@@ -103,28 +205,51 @@ def hoist_global_flags(raw_argv):
 
 
 class _CliArgumentParser(argparse.ArgumentParser):
+    def _collect_expected_params(self):
+        expected = []
+        for action in getattr(self, "_actions", ()):
+            if isinstance(action, argparse._HelpAction):
+                continue
+            if isinstance(action, argparse._SubParsersAction):
+                choices = list((action.choices or {}).keys())
+                if choices:
+                    expected.extend(choices)
+                continue
+            if action.option_strings:
+                # Prefer the longest (typically --long) option string
+                longest = max(action.option_strings, key=len)
+                expected.append(longest)
+            elif action.dest and action.dest != argparse.SUPPRESS:
+                expected.append(action.dest)
+        return expected
+
     def error(self, message):
-        raise AppError("INVALID_ARGUMENT", message, mutated=False)
+        details = {"usage": self.format_usage().strip()}
+        expected = self._collect_expected_params()
+        if expected:
+            details["expected_params"] = expected
+        raise AppError("INVALID_ARGUMENT", message, mutated=False, details=details)
 
 
 def build_parser():
     parser = _CliArgumentParser(
         prog="qkv",
-        description="QuickKV (Q-KV) CLI — 面向 AI 与自动化的本地完整控制入口",
+        description="QuickKV (Q-KV) CLI — 面向 AI 与自动化的本地完整控制入口（全局参数可置于子命令前或末尾）",
     )
     parser.add_argument("--json", dest="force_json", action="store_true", help="输出纯 JSON 协议信封（推荐 AI 显式传入）")
     parser.add_argument("--human", dest="force_human", action="store_true", help="输出人类可读格式")
     parser.add_argument("--compact", action="store_true", help="紧凑单行 JSON 输出")
     parser.add_argument("--profile", dest="profile", help="目标资料库名称、ID 或绝对路径（默认跟随活跃桌面资料库）")
-    parser.add_argument("--data-root", dest="data_root", help="直接指定隔离资料库绝对路径")
-    parser.add_argument("--mode", choices=["auto", "ipc", "offline"], default="auto", help="执行模式：auto / ipc / offline")
+    parser.add_argument("--data-root", dest="data_root", help="直接指定隔离资料库绝对路径（亦可用 QKV_DATA_ROOT 环境变量）")
+    parser.add_argument("--mode", choices=["auto", "ipc", "offline"], default=None, help="执行模式：auto / ipc / offline（亦可用 QKV_MODE 环境变量）")
+    parser.add_argument("--read-only", dest="read_only", action="store_true", help="只读保护模式：拒绝一切写操作与外部副作用（亦可用 QKV_READ_ONLY=1）")
     parser.add_argument("--start", dest="auto_start", action="store_true", help="命令需要桌面端但未运行时自动拉起")
     parser.add_argument("--request-id", dest="request_id", help="指定请求 ID（用于超时后幂等重试）")
     parser.add_argument("--confirm-id", dest="confirmation_id", help="传入已经用户亲自批准的一次性高影响操作确认单 ID")
     parser.add_argument("--timeout", dest="timeout_ms", type=int, default=5000, help="IPC 等待超时毫秒数（默认 5000）")
     parser.add_argument("--verbose", action="store_true", help="将诊断日志输出到 stderr")
 
-    sub = parser.add_subparsers(dest="group", required=True)
+    sub = parser.add_subparsers(dest="_cmd_group", required=True)
 
     # --- Top-level shortcuts ---
     sub.add_parser("status", help="查看当前资料库、桌面运行态、授权与统计")
@@ -139,12 +264,18 @@ def build_parser():
     p_call.add_argument("--args-file", help="从 JSON 文件读取参数")
     p_call.add_argument("--stdin", action="store_true", help="从 stdin 读取 JSON 参数")
 
+    p_batch = sub.add_parser("batch", help="单进程顺序执行多条 JSONL / JSON 数组命令（复用单次 IPC 或离线锁）")
+    p_batch.add_argument("--stdin", action="store_true", help="从 stdin 读取 JSONL 或 JSON 数组")
+    p_batch.add_argument("--file", help="从文件读取 JSONL 或 JSON 数组")
+    p_batch.add_argument("--json-ops", help="内联 JSON 数组或 JSONL 文本")
+    p_batch.add_argument("--stop-on-error", action="store_true", help="遇到首条失败命令时立即停止后续执行")
+
     p_mcp = sub.add_parser("mcp", help="启动基于 stdio 的本地 MCP Server（共用业务层）")
-    p_mcp.add_argument("--default-mode", choices=["auto", "ipc", "offline"], default="auto")
+    p_mcp.add_argument("--default-mode", choices=["auto", "ipc", "offline"], default=None)
 
     # Human-only local TTY confirmation management (never exposed to MCP or `qkv call`)
     p_cfm = sub.add_parser("confirm", help="用户本人审核待确认的高影响操作（仅限交互式终端）")
-    cfm_sub = p_cfm.add_subparsers(dest="action", required=True)
+    cfm_sub = p_cfm.add_subparsers(dest="_cmd_action", required=True)
     cfm_sub.add_parser("list", help="列出当前资料库待确认的高影响操作")
     p_cfma = cfm_sub.add_parser("approve", help="在交互式终端亲自批准指定确认单")
     p_cfma.add_argument("confirmation_id")
@@ -156,7 +287,7 @@ def build_parser():
 
     # --- app ---
     p_app = sub.add_parser("app", help="桌面实例生命周期管理")
-    app_sub = p_app.add_subparsers(dest="action", required=True)
+    app_sub = p_app.add_subparsers(dest="_cmd_action", required=True)
     p_app_start = app_sub.add_parser("start", help="启动 QuickKV 桌面端")
     p_app_start.add_argument("--no-wait", action="store_true", help="启动后不等待 IPC 就绪")
     p_app_start.add_argument("--wait-timeout", type=int, default=10000)
@@ -165,7 +296,7 @@ def build_parser():
 
     # --- ui ---
     p_ui = sub.add_parser("ui", help="桌面弹窗控制")
-    ui_sub = p_ui.add_subparsers(dest="action", required=True)
+    ui_sub = p_ui.add_subparsers(dest="_cmd_action", required=True)
     p_ui_show = ui_sub.add_parser("show", help="呼出弹窗并切换模式")
     p_ui_show.add_argument("--mode", dest="ui_mode", choices=["search", "continuous", "composition"], default="search")
     p_ui_show.add_argument("--query", help="普通搜索模式下预填查询词")
@@ -174,7 +305,7 @@ def build_parser():
 
     # --- profile ---
     p_prof = sub.add_parser("profile", help="用户资料库管理")
-    prof_sub = p_prof.add_subparsers(dest="action", required=True)
+    prof_sub = p_prof.add_subparsers(dest="_cmd_action", required=True)
     prof_sub.add_parser("list", help="列出全部资料库")
     prof_sub.add_parser("current", help="查看当前锁定的资料库")
     p_prof_create = prof_sub.add_parser("create", help="新建资料库")
@@ -202,7 +333,7 @@ def build_parser():
 
     # --- word ---
     p_word = sub.add_parser("word", help="词条检索、增删改、收藏与批处理")
-    word_sub = p_word.add_subparsers(dest="action", required=True)
+    word_sub = p_word.add_subparsers(dest="_cmd_action", required=True)
     _add_search_args(word_sub.add_parser("search", help="搜索词条"))
     p_wl = word_sub.add_parser("list", help="分页列出词条")
     p_wl.add_argument("--limit", type=int, default=50)
@@ -260,7 +391,7 @@ def build_parser():
 
     # --- library ---
     p_lib = sub.add_parser("library", help="词库文件/文件夹与自动加载管理")
-    lib_sub = p_lib.add_subparsers(dest="action", required=True)
+    lib_sub = p_lib.add_subparsers(dest="_cmd_action", required=True)
     p_ll = lib_sub.add_parser("list", help="列出词库")
     p_ll.add_argument("--type", dest="lib_type", choices=["all", "manual", "auto"], default="all")
     lib_sub.add_parser("writable-targets", help="列出可写目标词库")
@@ -279,7 +410,7 @@ def build_parser():
 
     # --- template ---
     p_tpl = sub.add_parser("template", help="中文模板解析与渲染")
-    tpl_sub = p_tpl.add_subparsers(dest="action", required=True)
+    tpl_sub = p_tpl.add_subparsers(dest="_cmd_action", required=True)
     p_ti = tpl_sub.add_parser("inspect", help="查看模板输入字段与剪贴板依赖")
     p_ti.add_argument("--entry-id")
     p_ti.add_argument("--text")
@@ -297,7 +428,7 @@ def build_parser():
 
     # --- transcribe ---
     p_trn = sub.add_parser("transcribe", help="输出转写规则管理与测试")
-    trn_sub = p_trn.add_subparsers(dest="action", required=True)
+    trn_sub = p_trn.add_subparsers(dest="_cmd_action", required=True)
     trn_sub.add_parser("get", help="读取转写配置")
     p_ts = trn_sub.add_parser("set", help="设置转写规则或开关")
     p_ts.add_argument("--rules")
@@ -314,7 +445,7 @@ def build_parser():
 
     # --- output ---
     p_out = sub.add_parser("output", help="词条/文本渲染预览、复制与受控落字")
-    out_sub = p_out.add_subparsers(dest="action", required=True)
+    out_sub = p_out.add_subparsers(dest="_cmd_action", required=True)
     for name in ("preview", "copy", "paste"):
         po = out_sub.add_parser(name)
         po.add_argument("--entry-id")
@@ -343,7 +474,7 @@ def build_parser():
 
     # --- clipboard ---
     p_clip = sub.add_parser("clipboard", help="剪贴板记忆管理")
-    clip_sub = p_clip.add_subparsers(dest="action", required=True)
+    clip_sub = p_clip.add_subparsers(dest="_cmd_action", required=True)
     p_cl = clip_sub.add_parser("list", help="列出剪贴板历史（需用户开启读取授权）")
     p_cl.add_argument("--limit", type=int, default=50)
     p_ca = clip_sub.add_parser("add", help="添加剪贴板历史条目")
@@ -365,7 +496,7 @@ def build_parser():
 
     # --- continuous ---
     p_cont = sub.add_parser("continuous", help="连续联想匹配与草稿控制")
-    cont_sub = p_cont.add_subparsers(dest="action", required=True)
+    cont_sub = p_cont.add_subparsers(dest="_cmd_action", required=True)
     p_cmatch = cont_sub.add_parser("match", help="光标前自动联想匹配")
     p_cmatch.add_argument("--before", required=True)
     p_cmatch.add_argument("--after", default="")
@@ -374,7 +505,7 @@ def build_parser():
     p_clookup.add_argument("query")
     p_clookup.add_argument("--limit", type=int, default=20)
     p_cdraft = cont_sub.add_parser("draft", help="在线连续联想草稿控制")
-    cd_sub = p_cdraft.add_subparsers(dest="subaction", required=True)
+    cd_sub = p_cdraft.add_subparsers(dest="_cmd_subaction", required=True)
     cd_sub.add_parser("get")
     for act in ("set", "append"):
         pa = cd_sub.add_parser(act)
@@ -394,16 +525,23 @@ def build_parser():
 
     # --- comp ---
     p_comp = sub.add_parser("comp", help="组合输入全量管理")
-    comp_sub = p_comp.add_subparsers(dest="action", required=True)
+    comp_sub = p_comp.add_subparsers(dest="_cmd_action", required=True)
 
-    p_crec = comp_sub.add_parser("recognize", help="预览组合词与键值识别结果")
+    p_crec = comp_sub.add_parser("recognize", help="预览组合词与键值识别结果（支持单文本、多文件与目录批量扫描）")
     p_crec.add_argument("--text")
-    p_crec.add_argument("--file")
+    p_crec.add_argument("--file", dest="files", action="append", default=[], help="输入 Markdown 文件路径（可重复传入多个文件）")
+    p_crec.add_argument("--dir", dest="dir", help="批量扫描目录路径（默认递归扫描 *.md）")
+    p_crec.add_argument("--glob", dest="glob", default="*.md", help="配合 --dir 使用的文件匹配模式（默认 *.md）")
+    p_crec.add_argument("--no-recursive", dest="no_recursive", action="store_true", help="配合 --dir 使用，仅扫描顶层目录")
     p_crec.add_argument("--stdin", action="store_true")
     p_crec.add_argument("--module")
     p_crec.add_argument("--start", type=int)
     p_crec.add_argument("--end", type=int)
     p_crec.add_argument("--unstructured", action="store_true")
+    p_crec.add_argument("--summary-only", dest="summary_only", action="store_true", help="仅返回统计计数与去重词汇总，省略 all_candidates")
+    p_crec.add_argument("--strict-prefix-order", dest="strict_prefix_order", action="store_true", help="多前缀乱序时降级为 needs_confirmation")
+    p_crec.add_argument("--kv-only", dest="kv_only", action="store_true", help="仅识别结构化键值字段并过滤 Markdown 语法噪声")
+    p_crec.add_argument("--ignore-markdown", dest="ignore_markdown", action="store_true", help="忽略 YAML frontmatter、标题、表格、引用与 HTML 锚点")
 
     p_crel = comp_sub.add_parser("reload-markdown", help="从 Markdown 文本回载并新建模块")
     p_crel.add_argument("--text")
@@ -412,9 +550,21 @@ def build_parser():
     p_crel.add_argument("--name")
     p_crel.add_argument("--no-select", action="store_true")
 
+    # comp catalog
+    p_ccat = comp_sub.add_parser("catalog", help="组合输入词库清单声明式管理")
+    ccat_sub = p_ccat.add_subparsers(dest="_cmd_subaction", required=True)
+    pca = ccat_sub.add_parser("apply", help="声明式幂等应用词组/选项/模块清单 JSON")
+    pca.add_argument("--manifest-json", help="内联 JSON 清单对象")
+    pca.add_argument("--file", help="从 JSON 文件读取清单")
+    pca.add_argument("--stdin", action="store_true", help="从 stdin 读取 JSON 清单")
+    pca.add_argument("--dry-run", action="store_true", help="仅校验并预览差异，不写入")
+    pca.add_argument("--prune", action="store_true", help="删除清单之外的词组/选项/模块（需人工审批）")
+    pca.add_argument("--yes", action="store_true")
+    pca.add_argument("--no-publish", action="store_true", help="不同步写入专用 Markdown 词库")
+
     # comp module
     p_cmod = comp_sub.add_parser("module", help="组合输入模块管理")
-    cmod_sub = p_cmod.add_subparsers(dest="subaction", required=True)
+    cmod_sub = p_cmod.add_subparsers(dest="_cmd_subaction", required=True)
     cmod_sub.add_parser("list")
     pmg = cmod_sub.add_parser("get"); pmg.add_argument("module", nargs="?")
     pmc = cmod_sub.add_parser("create"); pmc.add_argument("name"); pmc.add_argument("--groups"); pmc.add_argument("--shortcut", default=""); pmc.add_argument("--select", action="store_true"); pmc.add_argument("--scope-limited", action="store_true")
@@ -424,7 +574,7 @@ def build_parser():
 
     # comp group
     p_cgrp = comp_sub.add_parser("group", help="组合输入词组管理")
-    cgrp_sub = p_cgrp.add_subparsers(dest="subaction", required=True)
+    cgrp_sub = p_cgrp.add_subparsers(dest="_cmd_subaction", required=True)
     cgrp_sub.add_parser("list")
     pgg = cgrp_sub.add_parser("get"); pgg.add_argument("group")
     pgc = cgrp_sub.add_parser("create"); pgc.add_argument("name"); pgc.add_argument("--kind", choices=["ordinary", "timestamp", "number"], default="ordinary"); pgc.add_argument("--prefixes"); pgc.add_argument("--suffixes"); pgc.add_argument("--numeric-json")
@@ -433,13 +583,15 @@ def build_parser():
 
     # comp option
     p_copt = comp_sub.add_parser("option", help="词组内词汇与分类管理")
-    copt_sub = p_copt.add_subparsers(dest="subaction", required=True)
+    copt_sub = p_copt.add_subparsers(dest="_cmd_subaction", required=True)
     poa = copt_sub.add_parser("add"); poa.add_argument("group"); poa.add_argument("text"); poa.add_argument("--parent", default=""); poa.add_argument("--category", action="store_true"); poa.add_argument("--definition", default=""); poa.add_argument("--criteria", default=""); poa.add_argument("--explanation", default=""); poa.add_argument("--counterexample", default=""); poa.add_argument("--pattern", default=""); poa.add_argument("--no-publish", action="store_true")
+    pou = copt_sub.add_parser("update"); pou.add_argument("group"); pou.add_argument("option_id"); pou.add_argument("--text"); pou.add_argument("--parent"); pou.add_argument("--category", type=_parse_bool_arg); pou.add_argument("--definition"); pou.add_argument("--criteria"); pou.add_argument("--explanation"); pou.add_argument("--counterexample"); pou.add_argument("--pattern"); pou.add_argument("--no-publish", action="store_true")
+    poba = copt_sub.add_parser("batch-add"); poba.add_argument("group"); poba.add_argument("--options-json", help="JSON 数组（字符串或选项对象）"); poba.add_argument("--file", help="从 JSON 文件读取选项数组"); poba.add_argument("--stdin", action="store_true", help="从 stdin 读取选项数组"); poba.add_argument("--skip-duplicates", action="store_true"); poba.add_argument("--no-publish", action="store_true"); poba.add_argument("--dry-run", action="store_true")
     pod = copt_sub.add_parser("delete"); pod.add_argument("group"); pod.add_argument("option_id"); pod.add_argument("--dry-run", action="store_true"); pod.add_argument("--yes", action="store_true")
 
     # comp doc
     p_cdoc = comp_sub.add_parser("doc", help="模块正文与组合词编辑")
-    cdoc_sub = p_cdoc.add_subparsers(dest="subaction", required=True)
+    cdoc_sub = p_cdoc.add_subparsers(dest="_cmd_subaction", required=True)
     pdg = cdoc_sub.add_parser("get"); pdg.add_argument("--module")
     pds = cdoc_sub.add_parser("set"); pds.add_argument("--module"); pds.add_argument("--text"); pds.add_argument("--file"); pds.add_argument("--stdin", action="store_true"); pds.add_argument("--expected-revision", type=int); pds.add_argument("--auto-recognize", action="store_true")
     pdsp = cdoc_sub.add_parser("splice"); pdsp.add_argument("--module"); pdsp.add_argument("--start", type=int); pdsp.add_argument("--end", type=int); pdsp.add_argument("--text", default=""); pdsp.add_argument("--expected-revision", type=int)
@@ -449,7 +601,7 @@ def build_parser():
 
     # comp snippet
     p_csnip = comp_sub.add_parser("snippet", help="组合输入片段管理")
-    csnip_sub = p_csnip.add_subparsers(dest="subaction", required=True)
+    csnip_sub = p_csnip.add_subparsers(dest="_cmd_subaction", required=True)
     psl = csnip_sub.add_parser("list"); psl.add_argument("--module")
     psc = csnip_sub.add_parser("create"); psc.add_argument("name"); psc.add_argument("--module"); psc.add_argument("--text"); psc.add_argument("--file"); psc.add_argument("--stdin", action="store_true"); psc.add_argument("--line-index", type=int)
     psi = csnip_sub.add_parser("insert"); psi.add_argument("snippet_ids", nargs="+"); psi.add_argument("--module"); psi.add_argument("--position", type=int); psi.add_argument("--expected-revision", type=int)
@@ -457,20 +609,20 @@ def build_parser():
 
     # comp framework
     p_cfw = comp_sub.add_parser("framework", help="观察框架管理")
-    cfw_sub = p_cfw.add_subparsers(dest="subaction", required=True)
+    cfw_sub = p_cfw.add_subparsers(dest="_cmd_subaction", required=True)
     cfw_sub.add_parser("list")
     pfws = cfw_sub.add_parser("save"); pfws.add_argument("name"); pfws.add_argument("--paths", required=True, help="逗号分隔路径列表"); pfws.add_argument("--id")
     pfwst = cfw_sub.add_parser("status"); pfwst.add_argument("--module"); pfwst.add_argument("--root-line", type=int, default=0); pfwst.add_argument("--framework-id")
 
     # comp pref
     p_cpr = comp_sub.add_parser("pref", help="组合输入偏好设置")
-    cpr_sub = p_cpr.add_subparsers(dest="subaction", required=True)
+    cpr_sub = p_cpr.add_subparsers(dest="_cmd_subaction", required=True)
     cpr_sub.add_parser("get")
     pprs = cpr_sub.add_parser("set"); pprs.add_argument("key"); pprs.add_argument("value")
 
     # comp backup
     p_cbk = comp_sub.add_parser("backup", help="组合输入备份与恢复")
-    cbk_sub = p_cbk.add_subparsers(dest="subaction", required=True)
+    cbk_sub = p_cbk.add_subparsers(dest="_cmd_subaction", required=True)
     cbk_sub.add_parser("list")
     pbc = cbk_sub.add_parser("create"); pbc.add_argument("--name", default="CLI 手动备份"); pbc.add_argument("--no-drafts", action="store_true")
     pbv = cbk_sub.add_parser("verify"); pbv.add_argument("path")
@@ -478,14 +630,14 @@ def build_parser():
 
     # comp recovery
     p_crc = comp_sub.add_parser("recovery", help="专用词库事务恢复")
-    crc_sub = p_crc.add_subparsers(dest="subaction", required=True)
+    crc_sub = p_crc.add_subparsers(dest="_cmd_subaction", required=True)
     crc_sub.add_parser("status")
     crc_sub.add_parser("recover")
     prre = crc_sub.add_parser("retain-external"); prre.add_argument("--yes", action="store_true")
 
     # --- config ---
     p_cfg = sub.add_parser("config", help="全局配置管理")
-    cfg_sub = p_cfg.add_subparsers(dest="action", required=True)
+    cfg_sub = p_cfg.add_subparsers(dest="_cmd_action", required=True)
     pcg = cfg_sub.add_parser("get"); pcg.add_argument("key", nargs="?")
     pcs = cfg_sub.add_parser("set"); pcs.add_argument("key"); pcs.add_argument("value")
     pcp = cfg_sub.add_parser("patch"); pcp.add_argument("--json-values"); pcp.add_argument("--file"); pcp.add_argument("--stdin", action="store_true")
@@ -508,7 +660,7 @@ def _add_search_args(p):
 
 def translate_namespace(ns):
     """Translate parsed argparse Namespace into (op, args_dict)."""
-    g = ns.group
+    g = ns._cmd_group
     if g == "status":
         return "system.status", {}
     if g == "capabilities":
@@ -531,8 +683,8 @@ def translate_namespace(ns):
             "source": ns.source, "fields": _split_csv(ns.fields),
         }
 
-    act = getattr(ns, "action", None)
-    sub = getattr(ns, "subaction", None)
+    act = getattr(ns, "_cmd_action", None)
+    sub = getattr(ns, "_cmd_subaction", None)
 
     if g == "app":
         if act == "start":
@@ -725,16 +877,55 @@ def translate_namespace(ns):
 
     if g == "comp":
         if act == "recognize":
-            return "comp.recognize", {
-                "text": _read_text_input(ns.text, ns.file, ns.stdin),
-                "module": ns.module, "start": ns.start, "end": ns.end,
+            files_list = list(ns.files or [])
+            common = {
                 "structured": not ns.unstructured,
+                "summary_only": ns.summary_only,
+                "strict_prefix_order": ns.strict_prefix_order,
+                "kv_only": ns.kv_only,
+                "ignore_markdown": ns.ignore_markdown,
+            }
+            if ns.dir or len(files_list) > 1:
+                if ns.text is not None or ns.stdin or ns.module is not None:
+                    raise AppError("INVALID_ARGUMENT", "批量识别（--dir / 多 --file）不能与 --text、--stdin 或 --module 同时指定。", mutated=False)
+                args = {
+                    **common,
+                    "glob": ns.glob,
+                    "recursive": not ns.no_recursive,
+                }
+                if files_list:
+                    args["files"] = files_list
+                if ns.dir:
+                    args["dir"] = ns.dir
+                return "comp.recognize", args
+            single_file = files_list[0] if len(files_list) == 1 else None
+            return "comp.recognize", {
+                "text": _read_text_input(ns.text, single_file, ns.stdin),
+                "module": ns.module, "start": ns.start, "end": ns.end,
+                **common,
             }
         if act == "reload-markdown":
             return "comp.reload_markdown", {
                 "text": _read_text_input(ns.text, ns.file, ns.stdin),
                 "name": ns.name, "select": not ns.no_select,
             }
+        if act == "catalog":
+            if sub == "apply":
+                manifest = _read_json_input(ns.manifest_json, ns.file, ns.stdin)
+                if not isinstance(manifest, dict):
+                    raise AppError(
+                        "INVALID_ARGUMENT",
+                        "comp catalog apply 必须通过 --manifest-json、--file 或 --stdin 提供 JSON 对象清单。",
+                        mutated=False,
+                        details={"expected_params": ["--manifest-json", "--file", "--stdin", "--dry-run", "--prune", "--yes", "--no-publish"]},
+                    )
+                return "comp.catalog.apply", {
+                    "manifest": manifest,
+                    "dry_run": ns.dry_run,
+                    "prune": ns.prune,
+                    "yes": ns.yes,
+                    "publish_to_library": not ns.no_publish,
+                }
         if act == "module":
             if sub == "list":
                 return "comp.module.list", {}
@@ -765,6 +956,28 @@ def translate_namespace(ns):
                     "group": ns.group, "text": ns.text, "parent": ns.parent, "category": ns.category,
                     "definition": ns.definition, "criteria": ns.criteria, "explanation": ns.explanation,
                     "counterexample": ns.counterexample, "pattern": ns.pattern, "publish_to_library": not ns.no_publish,
+                }
+            if sub == "update":
+                args = {
+                    "group": ns.group,
+                    "option_id": ns.option_id,
+                    "publish_to_library": not ns.no_publish,
+                }
+                for key in ("text", "parent", "category", "definition", "criteria", "explanation", "counterexample", "pattern"):
+                    val = getattr(ns, key, None)
+                    if val is not None:
+                        args[key] = val
+                return "comp.option.update", args
+            if sub == "batch-add":
+                options = _read_json_input(ns.options_json, ns.file, ns.stdin)
+                if isinstance(options, dict) and isinstance(options.get("options"), list):
+                    options = options["options"]
+                return "comp.option.batch_add", {
+                    "group": ns.group,
+                    "options": options,
+                    "skip_duplicates": ns.skip_duplicates,
+                    "publish_to_library": not ns.no_publish,
+                    "dry_run": ns.dry_run,
                 }
             if sub == "delete":
                 return "comp.option.delete", {"group": ns.group, "option_id": ns.option_id, "dry_run": ns.dry_run, "yes": ns.yes}

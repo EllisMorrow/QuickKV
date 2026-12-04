@@ -22,10 +22,23 @@ qkv word add --parent "上线检查" --body "1. 备份\n2. 冒烟验证" --short
 # 乐观锁更新词条（携带 word get 返回的 source_revision）
 qkv word update <entry_id> --parent "上线核对清单" --expected-revision <rev> --json
 
-# 预览组合输入识别结果（不落盘）
+# 预览组合输入识别结果（不落盘；支持单文本、多 --file 与 --dir 批量目录扫描）
 qkv comp recognize --text "- 日期：20310408 状态:上线核对清单" --json
+qkv comp recognize --dir "D:\Notes" --kv-only --strict-prefix-order --summary-only --json
 
-# 通用 JSON 直调（支持所有 capabilities 中的 op）
+# 词组选项增改与批量写入（末尾统一原子发布专用词库）
+qkv comp option add <group_id> "示例词条" --json
+qkv comp option update <group_id> <option_id> --text "修订词条" --json
+qkv comp option batch-add <group_id> --file options.json --skip-duplicates --json
+
+# 声明式幂等应用词组/选项/模块清单（支持 --dry-run 差异预览与整包校验回滚）
+qkv comp catalog apply --file catalog.json --dry-run --json
+qkv comp catalog apply --file catalog.json --json
+
+# 单进程顺序批处理（JSONL 或 JSON 数组，复用单次 IPC 或离线锁）
+Get-Content ops.jsonl | qkv batch --stdin --stop-on-error --json
+
+# 通用 JSON 直调（支持所有 capabilities 中的 op；INVALID_ARGUMENT 自动附带 expected_params）
 qkv call comp.module.list --json
 
 # 受控落字并直接等待最终状态（也可省略 --wait，用返回的 operation_id 查询）
@@ -47,6 +60,13 @@ qkv continuous draft submit --allow-inject --wait --json
 
 ## 2. 目标资料库与双执行路径
 
+- **全局参数位置与沙箱环境变量**：
+  - 全局参数（`--json`、`--data-root`、`--profile`、`--mode`、`--read-only` 等）既可放在子命令之前，也可放在命令末尾。
+  - 参数错误（`INVALID_ARGUMENT`，退出码 `2`）会在 `error.details.expected_params` 中附带当前命令的期望参数列表。
+  - 支持通过环境变量锁定沙箱，防止测试脚本漏传参数时误连桌面正式库：
+    - `QKV_DATA_ROOT`（优先于 `QUICKKV_DATA_ROOT`）：强制锁定目标隔离资料库绝对路径；
+    - `QKV_MODE`：`auto` / `ipc` / `offline`（非法值直接失败拦截）；
+    - `QKV_READ_ONLY=1`（或 CLI `--read-only`）：只读保护模式，在发送 IPC 或加锁离线执行前直接拦截全部写操作与外部副作用（返回 `POLICY_DENIED`，退出码 `6`）。
 - **默认跟随桌面正在使用的资料库**：若当前仅有一个运行中的 QuickKV 桌面实例，自动跟随该实例实际使用的资料库并通过本地 IPC（当前用户命名管道）执行。
 - **多实例消歧**：若同时运行多个不同资料库的实例且未传 `--profile` / `--data-root`，返回退出码 `5`（`AMBIGUOUS_RUNNING_INSTANCES`）并列出各实例信息。
 - **桌面未运行时**：自动沿用本安装下次启动会打开的默认资料库，并在执行期间持有与桌面端相同的跨进程互斥锁（`Local\QuickKV-<hash>`）。

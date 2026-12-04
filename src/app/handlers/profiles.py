@@ -190,9 +190,45 @@ def handle_profile_migrate(ctx, args, warnings):
 def register(dispatcher):
     dispatcher.register(CommandSpec(op="profile.list", summary="列出所有可发现用户资料库及运行状态", handler=handle_profile_list))
     dispatcher.register(CommandSpec(op="profile.current", summary="查看当前命令锁定的资料库信息", handler=handle_profile_current))
-    dispatcher.register(CommandSpec(op="profile.create", summary="新建空白或带预置资源的用户资料库", handler=handle_profile_create, mutating=True))
-    dispatcher.register(CommandSpec(op="profile.add_existing", summary="注册已有自定义资料库目录", handler=handle_profile_add_existing, mutating=True))
-    dispatcher.register(CommandSpec(op="profile.rename", summary="重命名用户资料库", handler=handle_profile_rename, mutating=True))
-    dispatcher.register(CommandSpec(op="profile.pin", summary="固定或取消固定资料库到快速切换菜单", handler=handle_profile_pin, mutating=True))
-    dispatcher.register(CommandSpec(op="profile.switch", summary="切换下次启动使用的默认资料库（在线可选重启）", handler=handle_profile_switch, mutating=True))
-    dispatcher.register(CommandSpec(op="profile.migrate", summary="将当前资料库迁移到 Windows 本地数据目录（需 --yes）", handler=handle_profile_migrate, mutating=True))
+    dispatcher.register(CommandSpec(
+        op="profile.create",
+        summary="新建空白或带预置资源的用户资料库",
+        handler=handle_profile_create,
+        mutating=True,
+        params_schema={"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "path": {"type": "string"}, "blank": {"type": "boolean"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="profile.add_existing",
+        summary="注册已有自定义资料库目录",
+        handler=handle_profile_add_existing,
+        mutating=True,
+        params_schema={"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="profile.rename",
+        summary="重命名用户资料库",
+        handler=handle_profile_rename,
+        mutating=True,
+        params_schema={"type": "object", "required": ["target", "name"], "properties": {"target": {"type": "string"}, "name": {"type": "string"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="profile.pin",
+        summary="固定或取消固定资料库到快速切换菜单",
+        handler=handle_profile_pin,
+        mutating=True,
+        params_schema={"type": "object", "required": ["target"], "properties": {"target": {"type": "string"}, "enabled": {"type": "boolean"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="profile.switch",
+        summary="切换下次启动使用的默认资料库（在线可选重启）",
+        handler=handle_profile_switch,
+        mutating=True,
+        params_schema={"type": "object", "required": ["target"], "properties": {"target": {"type": "string"}, "restart": {"type": "boolean"}, "dry_run": {"type": "boolean"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="profile.migrate",
+        summary="将当前资料库迁移到 Windows 本地数据目录（需人工确认）",
+        handler=handle_profile_migrate,
+        mutating=True,
+        params_schema={"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "switch": {"type": "boolean"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}},
+    ))

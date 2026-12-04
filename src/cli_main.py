@@ -30,9 +30,14 @@ def run_cli(argv=None):
     configure_logging(enabled=False, stream=sys.stderr)
 
     from app.protocol import AppError, build_error_envelope
-    from cli.client import execute_command
+    from cli.client import execute_batch, execute_command
     from cli.formatter import write_envelope
-    from cli.parser import build_parser, hoist_global_flags, translate_namespace
+    from cli.parser import (
+        _read_jsonl_or_json_requests,
+        build_parser,
+        hoist_global_flags,
+        translate_namespace,
+    )
 
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     as_json_default = not sys.stdout.isatty()
@@ -45,18 +50,34 @@ def run_cli(argv=None):
         configure_logging(enabled=bool(ns.verbose), stream=sys.stderr)
         want_json = bool(ns.force_json) or (not ns.force_human and not sys.stdout.isatty())
         compact = bool(ns.compact)
+        read_only_arg = True if ns.read_only else None
 
-        if ns.group == "mcp":
+        if ns._cmd_group == "mcp":
             from mcp.server import run_mcp_stdio_server
             return run_mcp_stdio_server(
                 default_mode=ns.default_mode,
                 profile_selector=ns.profile,
                 data_root=ns.data_root,
                 timeout_ms=ns.timeout_ms,
+                read_only=read_only_arg,
             )
 
-        if ns.group == "confirm":
-            envelope = _run_human_confirm_command(ns)
+        if ns._cmd_group == "confirm":
+            envelope = _run_human_confirm_command(ns, read_only=read_only_arg)
+            return write_envelope(envelope, as_json=want_json, compact=compact)
+
+        if ns._cmd_group == "batch":
+            requests = _read_jsonl_or_json_requests(ns.json_ops, ns.file, ns.stdin)
+            envelope = execute_batch(
+                requests,
+                mode=ns.mode,
+                profile_selector=ns.profile,
+                data_root=ns.data_root,
+                timeout_ms=ns.timeout_ms,
+                auto_start=ns.auto_start,
+                read_only=read_only_arg,
+                stop_on_error=bool(ns.stop_on_error),
+            )
             return write_envelope(envelope, as_json=want_json, compact=compact)
 
         op, args = translate_namespace(ns)
@@ -71,6 +92,7 @@ def run_cli(argv=None):
             request_id=ns.request_id,
             timeout_ms=ns.timeout_ms,
             auto_start=ns.auto_start,
+            read_only=read_only_arg,
         )
     except SystemExit as exc:
         # argparse --help exits cleanly with code 0.
@@ -86,17 +108,17 @@ def run_cli(argv=None):
     return write_envelope(envelope, as_json=want_json, compact=compact)
 
 
-def _run_human_confirm_command(ns):
+def _run_human_confirm_command(ns, *, read_only=None):
     """Handle human-only TTY confirmation commands (never exposed to MCP/call)."""
     import os
     from app.confirmations import ConfirmationStore
     from app.protocol import AppError, build_error_envelope, build_success_envelope
-    from app.target_resolver import resolve_target
+    from app.target_resolver import is_env_read_only, resolve_target
     from core.settings import SettingsManager
 
     target = resolve_target(profile_selector=ns.profile, data_root_override=ns.data_root)
     store = ConfirmationStore(os.path.join(target.user_data_dir, ".cli_confirmations.json"))
-    action = ns.action
+    action = getattr(ns, "_cmd_action", None) or getattr(ns, "action", None)
 
     if action == "list":
         pending = store.list_pending()
@@ -105,6 +127,19 @@ def _run_human_confirm_command(ns):
             mode="local",
             profile=target.to_profile_dict(),
             data={"total": len(pending), "items": pending},
+        )
+
+    if read_only is True or is_env_read_only():
+        return build_error_envelope(
+            command=f"confirm.{action}",
+            mode="local",
+            profile=target.to_profile_dict(),
+            error=AppError(
+                "POLICY_DENIED",
+                f"当前处于只读模式（QKV_READ_ONLY=1 / --read-only），已拒绝 confirm.{action}。",
+                mutated=False,
+                details={"read_only": True, "op": f"confirm.{action}"},
+            ),
         )
 
     settings = SettingsManager(target.paths.config_file, word_file=target.paths.word_file)

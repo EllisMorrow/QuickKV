@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -1301,6 +1302,433 @@ class CliAndMcpTests(unittest.TestCase):
         self.assertEqual(st5["data"]["status"], "cancelled")
         self.assertEqual(st5["data"]["reason"], "target_window_lost_focus")
         self.assertEqual(st5["data"]["exit_code"], 22)
+
+    def test_comp_option_and_group_cli_routing_add_update_delete(self):
+        """Regression test for `comp option add/update/delete` & `comp group get/update/delete` CLI routing."""
+        from app.confirmations import ConfirmationStore
+        import cli_main
+
+        root = self.tmp_path / "comp_cli_routing"
+        paths = _init_isolated_profile(root, initial_words="- 初始\n")
+
+        def _invoke(*argv):
+            buf = io.StringIO()
+            with mock.patch.object(sys, "stdout", buf):
+                rc = cli_main.run_cli(list(argv))
+            return rc, json.loads(buf.getvalue())
+
+        # Create a group
+        rc, created = _invoke("--json", "--data-root", str(root), "--mode", "offline", "comp", "group", "create", "状态组")
+        self.assertEqual(rc, 0, created)
+        gid = created["data"]["group"]["id"]
+
+        # comp group get & update (previously broken by dest="group" collision!)
+        rc, got = _invoke("--json", "--data-root", str(root), "--mode", "offline", "comp", "group", "get", gid)
+        self.assertEqual(rc, 0, got)
+        self.assertEqual(got["data"]["id"], gid)
+
+        rc, gupd = _invoke("comp", "group", "update", gid, "--name", "状态词组", "--data-root", str(root), "--mode", "offline", "--json")
+        self.assertEqual(rc, 0, gupd)
+        self.assertEqual(gupd["data"]["group"]["name"], "状态词组")
+
+        # Exact reproducer: qkv --json --data-root <dir> --mode offline comp option add <group_id> "示例词条"
+        rc, opt_add = _invoke("--json", "--data-root", str(root), "--mode", "offline", "comp", "option", "add", gid, "示例词条", "--definition", "初始定义")
+        self.assertEqual(rc, 0, opt_add)
+        oid = opt_add["data"]["option"]["id"]
+        self.assertEqual(opt_add["data"]["option"]["text"], "示例词条")
+        self.assertIn("- 示例词条", Path(paths.composition_library).read_text(encoding="utf-8"))
+
+        # Trailing global flags with comp option update
+        rc, opt_upd = _invoke(
+            "comp", "option", "update", gid, oid,
+            "--text", "修订词条", "--definition", "新定义",
+            "--data-root", str(root), "--mode", "offline", "--json",
+        )
+        self.assertEqual(rc, 0, opt_upd)
+        self.assertEqual(opt_upd["data"]["option"]["text"], "修订词条")
+        self.assertEqual(opt_upd["data"]["option"]["definition"], "新定义")
+        self.assertIn("- 修订词条", Path(paths.composition_library).read_text(encoding="utf-8"))
+
+        # comp option delete --dry-run, then human-approved delete
+        rc, opt_dry = _invoke("comp", "option", "delete", gid, oid, "--dry-run", "--data-root", str(root), "--mode", "offline", "--json")
+        self.assertEqual(rc, 0, opt_dry)
+        self.assertTrue(opt_dry["data"]["dry_run"])
+
+        rc, opt_req = _invoke("comp", "option", "delete", gid, oid, "--yes", "--data-root", str(root), "--mode", "offline", "--json")
+        self.assertEqual(rc, 6, opt_req)
+        cid = opt_req["error"]["details"]["confirmation_id"]
+        ConfirmationStore(Path(paths.user_data_dir) / ".cli_confirmations.json").approve_by_user(cid, approver="tray_ui")
+
+        rc, opt_del = _invoke("comp", "option", "delete", gid, oid, "--confirm-id", cid, "--data-root", str(root), "--mode", "offline", "--json")
+        self.assertEqual(rc, 0, opt_del)
+        self.assertTrue(opt_del["data"]["deleted"])
+
+        # Real subprocess check for exact reproducer command
+        cli_py = str(SRC_ROOT / "cli_main.py")
+        proc = subprocess.run(
+            [sys.executable, cli_py, "--json", "--data-root", str(root), "--mode", "offline", "comp", "option", "add", gid, "子进程词条"],
+            capture_output=True, text=True, encoding="utf-8", timeout=20,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        sub_out = json.loads(proc.stdout)
+        self.assertTrue(sub_out["ok"])
+        self.assertEqual(sub_out["data"]["option"]["text"], "子进程词条")
+
+    def test_comp_option_batch_add_and_catalog_apply(self):
+        """Verify comp.option.batch_add atomic publish and comp.catalog.apply declarative idempotency & rollback."""
+        from app.confirmations import ConfirmationStore
+        import cli_main
+
+        root = self.tmp_path / "comp_batch_apply"
+        paths = _init_isolated_profile(root, initial_words="- 基线\n")
+
+        def _invoke(*argv, stdin_text=None):
+            buf = io.StringIO()
+            patches = [mock.patch.object(sys, "stdout", buf)]
+            if stdin_text is not None:
+                patches.append(mock.patch.object(sys, "stdin", io.StringIO(stdin_text)))
+            with patches[0]:
+                if len(patches) > 1:
+                    with patches[1]:
+                        rc = cli_main.run_cli(list(argv))
+                else:
+                    rc = cli_main.run_cli(list(argv))
+            return rc, json.loads(buf.getvalue())
+
+        # 1. comp.option.batch_add with category + parent resolution by name + dry-run + skip-duplicates
+        rc, grp = _invoke("comp", "group", "create", "批量组", "--data-root", str(root), "--mode", "offline", "--json")
+        self.assertEqual(rc, 0, grp)
+        gid = grp["data"]["group"]["id"]
+
+        batch_payload = json.dumps([
+            {"text": "核心分类", "category": True},
+            {"text": "词条甲", "parent": "核心分类", "definition": "甲定义"},
+            "词条乙",
+            "词条丙",
+        ], ensure_ascii=False)
+        rc, dry = _invoke("comp", "option", "batch-add", gid, "--stdin", "--dry-run", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=batch_payload)
+        self.assertEqual(rc, 0, dry)
+        self.assertTrue(dry["data"]["dry_run"])
+        self.assertEqual(dry["data"]["added_count"], 4)
+        self.assertFalse(Path(paths.composition_library).exists())
+
+        rc, added = _invoke("comp", "option", "batch-add", gid, "--stdin", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=batch_payload)
+        self.assertEqual(rc, 0, added)
+        self.assertEqual(added["data"]["added_count"], 4)
+        self.assertEqual(added["data"]["published_words_count"], 3)
+        lib_text = Path(paths.composition_library).read_text(encoding="utf-8")
+        for word in ("词条甲", "词条乙", "词条丙"):
+            self.assertIn(f"- {word}", lib_text)
+
+        # Re-add with --skip-duplicates skips all 4
+        rc, skipped = _invoke("comp", "option", "batch-add", gid, "--stdin", "--skip-duplicates", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=batch_payload)
+        self.assertEqual(rc, 0, skipped)
+        self.assertEqual(skipped["data"]["added_count"], 0)
+        self.assertEqual(skipped["data"]["skipped_count"], 4)
+
+        # 2. Declarative comp.catalog.apply with cross-group name refs, dry-run, idempotent re-apply, and rollback
+        manifest = {
+            "groups": [
+                {"name": "前缀A", "options": ["甲前", "乙前"]},
+                {"name": "前缀B", "options": ["丙前"]},
+                {"name": "前缀C", "options": ["丁前"]},
+                {
+                    "name": "主词组",
+                    "prefixes": ["前缀A", "前缀B", "前缀C"],
+                    "options": [
+                        {"text": "一级类", "category": True},
+                        {"text": "核心主词", "parent": "一级类", "definition": "主词说明"},
+                        "辅助主词",
+                    ],
+                },
+            ],
+            "modules": [
+                {"name": "知识库模块", "groups": ["前缀A", "前缀B", "前缀C", "主词组"], "select": True}
+            ],
+        }
+        manifest_str = json.dumps(manifest, ensure_ascii=False)
+
+        rc, preview = _invoke("comp", "catalog", "apply", "--stdin", "--dry-run", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=manifest_str)
+        self.assertEqual(rc, 0, preview)
+        self.assertTrue(preview["data"]["dry_run"])
+        self.assertTrue(preview["data"]["has_changes"])
+        self.assertEqual(preview["data"]["summary"]["groups_created"], 4)
+        self.assertEqual(preview["data"]["summary"]["modules_created"], 1)
+
+        rc, applied = _invoke("comp", "catalog", "apply", "--stdin", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=manifest_str)
+        self.assertEqual(rc, 0, applied)
+        self.assertTrue(applied["data"]["applied"])
+        self.assertTrue(applied["data"]["has_changes"])
+        self.assertEqual(applied["data"]["summary"]["groups_created"], 4)
+
+        # Idempotent re-apply -> zero changes!
+        rc, reapplied = _invoke("comp", "catalog", "apply", "--stdin", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=manifest_str)
+        self.assertEqual(rc, 0, reapplied)
+        self.assertFalse(reapplied["data"]["has_changes"])
+        self.assertEqual(reapplied["data"]["summary"]["groups_created"], 0)
+        self.assertEqual(reapplied["data"]["summary"]["groups_updated"], 0)
+        self.assertEqual(reapplied["data"]["summary"]["options_created"], 0)
+
+        # Invalid manifest (self-referencing prefix) -> atomic rollback, mutated=False, catalog untouched!
+        bad_manifest = json.dumps({
+            "groups": [{"name": "坏组", "prefixes": ["坏组"], "options": ["绝不落盘词"]}],
+        }, ensure_ascii=False)
+        rc, bad_res = _invoke("comp", "catalog", "apply", "--stdin", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=bad_manifest)
+        self.assertEqual(rc, 2, bad_res)
+        self.assertFalse(bad_res["error"]["mutated"])
+        self.assertNotIn("绝不落盘词", Path(paths.composition_library).read_text(encoding="utf-8"))
+
+        # Prune mode requires human confirmation before deleting omitted group/options
+        rc, prune_gate = _invoke("comp", "catalog", "apply", "--stdin", "--prune", "--yes", "--data-root", str(root), "--mode", "offline", "--json", stdin_text=manifest_str)
+        self.assertEqual(rc, 6, prune_gate)
+        self.assertEqual(prune_gate["error"]["code"], "USER_CONFIRMATION_REQUIRED")
+        cid = prune_gate["error"]["details"]["confirmation_id"]
+        ConfirmationStore(Path(paths.user_data_dir) / ".cli_confirmations.json").approve_by_user(cid, approver="tray_ui")
+        rc, pruned = _invoke("comp", "catalog", "apply", "--stdin", "--prune", "--confirm-id", cid, "--data-root", str(root), "--mode", "offline", "--json", stdin_text=manifest_str)
+        self.assertEqual(rc, 0, pruned)
+        self.assertEqual(pruned["data"]["summary"]["groups_deleted"], 1)  # 批量组 pruned
+
+    def test_general_cli_batch_jsonl_offline_and_ipc(self):
+        """Verify `qkv batch --stdin` executes JSONL/JSON array in one process reusing offline lock or IPC target."""
+        import cli_main
+
+        root = self.tmp_path / "cli_batch_test"
+        _init_isolated_profile(root, initial_words="- 基线\n")
+
+        jsonl_input = "\n".join([
+            json.dumps({"op": "comp.group.create", "args": {"name": "批组1"}}, ensure_ascii=False),
+            json.dumps({"op": "comp.group.create", "args": {"name": "批组2"}}, ensure_ascii=False),
+            json.dumps({"op": "comp.group.list", "args": {}}, ensure_ascii=False),
+        ]) + "\n"
+
+        buf = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO(jsonl_input)), mock.patch.object(sys, "stdout", buf):
+            rc = cli_main.run_cli(["batch", "--stdin", "--data-root", str(root), "--mode", "offline", "--json"])
+        self.assertEqual(rc, 0, buf.getvalue())
+        res = json.loads(buf.getvalue())
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["data"]["total"], 3)
+        self.assertEqual(res["data"]["succeeded"], 3)
+        self.assertEqual(res["data"]["failed"], 0)
+        names = [g["name"] for g in res["data"]["results"][2]["data"]["items"]]
+        self.assertIn("批组1", names)
+        self.assertIn("批组2", names)
+
+        # --stop-on-error stops immediately on first error and returns non-zero exit code
+        err_jsonl = "\n".join([
+            json.dumps({"op": "comp.group.get", "args": {"group": "不存在的组"}}, ensure_ascii=False),
+            json.dumps({"op": "comp.group.create", "args": {"name": "不该创建"}}, ensure_ascii=False),
+        ]) + "\n"
+        buf2 = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO(err_jsonl)), mock.patch.object(sys, "stdout", buf2):
+            rc2 = cli_main.run_cli(["batch", "--stdin", "--stop-on-error", "--data-root", str(root), "--mode", "offline", "--json"])
+        self.assertNotEqual(rc2, 0)
+        res2 = json.loads(buf2.getvalue())
+        self.assertFalse(res2["ok"])
+        self.assertTrue(res2["error"]["details"]["stopped_early"])
+        self.assertEqual(res2["error"]["details"]["executed"], 1)
+
+        # Online IPC batch reuse via real _TestIpcOwner
+        owner = _TestIpcOwner(root, self.registry_dir, profile_name="批处理IPC库")
+        owner.start()
+        try:
+            from cli.client import execute_batch
+            ipc_res = execute_batch(
+                [
+                    {"op": "comp.group.list", "args": {}},
+                    {"op": "word.search", "args": {"query": "基线"}},
+                ],
+                mode="ipc",
+                data_root=str(root),
+                registry_dir=str(self.registry_dir),
+            )
+            self.assertTrue(ipc_res["ok"], ipc_res)
+            self.assertEqual(ipc_res["mode"], "ipc")
+            self.assertEqual(ipc_res["data"]["succeeded"], 2)
+
+            # Read-only mode blocks mutating ops even over live IPC!
+            ro_ipc = execute_batch(
+                [
+                    {"op": "comp.group.list", "args": {}},
+                    {"op": "comp.group.create", "args": {"name": "IPC禁止写入"}},
+                ],
+                mode="ipc",
+                data_root=str(root),
+                read_only=True,
+                registry_dir=str(self.registry_dir),
+            )
+            self.assertFalse(ro_ipc["ok"])
+            self.assertEqual(ro_ipc["error"]["details"]["results"][0]["ok"], True)
+            self.assertEqual(ro_ipc["error"]["details"]["results"][1]["ok"], False)
+            self.assertEqual(ro_ipc["error"]["details"]["results"][1]["error"]["code"], "POLICY_DENIED")
+        finally:
+            owner.stop()
+
+    def test_comp_recognize_canonical_prefix_markdown_noise_and_batch_dir(self):
+        """Verify prefix_order_canonical / --strict-prefix-order, --kv-only Markdown noise filtering, and --dir --summary-only."""
+        import cli_main
+
+        root = self.tmp_path / "comp_rec_enhanced"
+        _init_isolated_profile(root, initial_words="- 普通词\n")
+
+        manifest = {
+            "groups": [
+                {"name": "前缀组A", "options": ["A词"]},
+                {"name": "前缀组B", "options": ["B词"]},
+                {"name": "前缀组C", "options": ["C词"]},
+                {"name": "主词组", "prefixes": ["前缀组A", "前缀组B", "前缀组C"], "options": ["主词"]},
+                {"name": "键组", "options": ["状态"]},
+            ],
+            "modules": [{"name": "测试模块", "groups": ["前缀组A", "前缀组B", "前缀组C", "主词组", "键组"], "select": True}],
+        }
+        apply_res = execute_command("comp.catalog.apply", {"manifest": manifest}, data_root=str(root), mode="offline")
+        self.assertTrue(apply_res["ok"], apply_res)
+
+        # 1. Canonical vs reversed prefix order
+        sample_order = "- 状态：A词-B词-C词+主词、C词-B词-A词+主词\n"
+        rec_default = execute_command("comp.recognize", {"text": sample_order}, data_root=str(root), mode="offline")
+        self.assertTrue(rec_default["ok"], rec_default)
+        # Default keeps tolerant auto-attach for both, while flagging prefix_order_canonical=False on reversed one
+        tokens_by_lit = {t["literal"]: t for t in rec_default["data"]["auto_attached_tokens"]}
+        self.assertTrue(tokens_by_lit["A词-B词-C词+主词"]["prefix_order_canonical"])
+        self.assertFalse(tokens_by_lit["C词-B词-A词+主词"]["prefix_order_canonical"])
+        self.assertEqual(rec_default["data"]["non_canonical_prefix_count"], 1)
+
+        # With strict_prefix_order=True, reversed order is demoted to needs_confirmation
+        rec_strict = execute_command(
+            "comp.recognize",
+            {"text": sample_order, "strict_prefix_order": True},
+            data_root=str(root),
+            mode="offline",
+        )
+        self.assertTrue(rec_strict["ok"], rec_strict)
+        attached_lits = [t["literal"] for t in rec_strict["data"]["auto_attached_tokens"]]
+        needs_lits = [c["literal"] for c in rec_strict["data"]["needs_confirmation"]]
+        self.assertIn("A词-B词-C词+主词", attached_lits)
+        self.assertNotIn("C词-B词-A词+主词", attached_lits)
+        self.assertIn("C词-B词-A词+主词", needs_lits)
+
+        # 2. Markdown noise filtering (--kv-only & --ignore-markdown)
+        noisy_md = (
+            "---\n"
+            "title: 我的测试笔记\n"
+            "author: 测试作者\n"
+            "---\n\n"
+            "## 第一章：背景说明 <a id=\"sec-1\"></a>\n\n"
+            "<a id=\"sec-2\">锚点标题：噪声值</a>\n\n"
+            "> 引用标题：引用噪声内容\n\n"
+            "| 表格键 | 表格值 |\n"
+            "| --- | --- |\n"
+            "| 列甲：值甲 | 列乙 |\n\n"
+            "```markdown\n"
+            "- 代码块键：代码块值\n"
+            "```\n\n"
+            "这是一段普通叙述正文，里面有 方法甲+方法乙 和 [参考链接](https://example.com) 。\n\n"
+            "- 状态：A词-B词-C词+主词\n"
+        )
+        rec_raw = execute_command("comp.recognize", {"text": noisy_md}, data_root=str(root), mode="offline")
+        rec_kv = execute_command("comp.recognize", {"text": noisy_md, "kv_only": True}, data_root=str(root), mode="offline")
+        self.assertTrue(rec_raw["ok"] and rec_kv["ok"])
+        self.assertGreater(rec_raw["data"]["needs_confirmation_count"], 0)
+        # Under kv_only, all frontmatter/headings/anchors/tables/blockquotes/code/prose noise is gone!
+        self.assertEqual(rec_kv["data"]["needs_confirmation_count"], 0, rec_kv["data"]["needs_confirmation"])
+        kv_attached = [t["literal"] for t in rec_kv["data"]["auto_attached_tokens"]]
+        self.assertIn("状态", kv_attached)
+        self.assertIn("A词-B词-C词+主词", kv_attached)
+
+        # 3. Batch --dir + --summary-only via CLI
+        notes_dir = self.tmp_path / "md_notes"
+        (notes_dir / "sub").mkdir(parents=True)
+        (notes_dir / "note1.md").write_text(noisy_md, encoding="utf-8")
+        (notes_dir / "sub" / "note2.md").write_text("- 状态：C词-B词-A词+主词、未知值\n", encoding="utf-8")
+
+        buf = io.StringIO()
+        with mock.patch.object(sys, "stdout", buf):
+            rc = cli_main.run_cli([
+                "comp", "recognize",
+                "--dir", str(notes_dir),
+                "--kv-only", "--strict-prefix-order", "--summary-only",
+                "--data-root", str(root), "--mode", "offline", "--json",
+            ])
+        self.assertEqual(rc, 0, buf.getvalue())
+        batch_rec = json.loads(buf.getvalue())
+        self.assertTrue(batch_rec["ok"])
+        data = batch_rec["data"]
+        self.assertTrue(data["batch"])
+        self.assertTrue(data["summary_only"])
+        self.assertEqual(data["total_files"], 2)
+        self.assertIn("A词-B词-C词+主词", data["unique_auto_attached"])
+        self.assertIn("C词-B词-A词+主词", data["unique_needs_confirmation"])
+        self.assertIn("C词-B词-A词+主词", data["unique_non_canonical_prefix"])
+        self.assertIn("未知值", data["unique_needs_confirmation"])
+        for f_entry in data["files"]:
+            self.assertNotIn("all_candidates", f_entry)
+
+    def test_ergonomics_trailing_flags_expected_params_and_sandbox_env_vars(self):
+        """Verify trailing global flags, INVALID_ARGUMENT expected_params, and QKV_DATA_ROOT / QKV_MODE / QKV_READ_ONLY."""
+        import cli_main
+        from cli.parser import build_parser, hoist_global_flags
+
+        root = self.tmp_path / "sandbox_env"
+        _init_isolated_profile(root, initial_words="- 沙箱基线\n")
+
+        # 1. Trailing global flags & ui show --mode disambiguation
+        parser = build_parser()
+        ns_ui = parser.parse_args(hoist_global_flags(["ui", "show", "--mode", "search", "--data-root", str(root), "--mode", "ipc", "--json"]))
+        self.assertEqual(ns_ui.ui_mode, "search")
+        self.assertEqual(ns_ui.mode, "ipc")
+        self.assertEqual(ns_ui.data_root, str(root))
+        self.assertTrue(ns_ui.force_json)
+
+        # 2. INVALID_ARGUMENT includes expected_params (both CLI argparse and handler via qkv call)
+        buf_cli_err = io.StringIO()
+        with mock.patch.object(sys, "stdout", buf_cli_err):
+            rc_err = cli_main.run_cli(["comp", "option", "add", "--json"])
+        self.assertEqual(rc_err, 2)
+        cli_err = json.loads(buf_cli_err.getvalue())
+        self.assertEqual(cli_err["error"]["code"], "INVALID_ARGUMENT")
+        self.assertIn("group", cli_err["error"]["details"]["expected_params"])
+        self.assertIn("text", cli_err["error"]["details"]["expected_params"])
+
+        call_err = execute_command("comp.option.delete", {"group": "g1"}, data_root=str(root), mode="offline")
+        self.assertFalse(call_err["ok"])
+        self.assertEqual(call_err["error"]["code"], "INVALID_ARGUMENT")
+        self.assertIn("option_id", call_err["error"]["details"]["expected_params"])
+        self.assertIn("group", call_err["error"]["details"]["expected_params"])
+
+        # 3. Sandbox environment variables: QKV_DATA_ROOT, QKV_MODE, QKV_READ_ONLY=1
+        sandbox_env = {
+            "QKV_DATA_ROOT": str(root),
+            "QKV_MODE": "offline",
+            "QKV_READ_ONLY": "1",
+        }
+        with mock.patch.dict(os.environ, sandbox_env, clear=False):
+            # Read command succeeds and locks to QKV_DATA_ROOT in offline mode without passing --data-root or --mode!
+            buf_ro_read = io.StringIO()
+            with mock.patch.object(sys, "stdout", buf_ro_read):
+                rc_r = cli_main.run_cli(["word", "search", "沙箱", "--json"])
+            self.assertEqual(rc_r, 0, buf_ro_read.getvalue())
+            read_out = json.loads(buf_ro_read.getvalue())
+            self.assertTrue(read_out["ok"])
+            self.assertEqual(read_out["mode"], "offline")
+            self.assertEqual(Path(read_out["profile"]["root"]).resolve(), root.resolve())
+            self.assertEqual(read_out["data"]["total"], 1)
+
+            # Write command is blocked by QKV_READ_ONLY=1 with POLICY_DENIED (exit code 6) and zero mutations!
+            buf_ro_write = io.StringIO()
+            with mock.patch.object(sys, "stdout", buf_ro_write):
+                rc_w = cli_main.run_cli(["comp", "group", "create", "禁止写入组", "--json"])
+            self.assertEqual(rc_w, 6, buf_ro_write.getvalue())
+            write_out = json.loads(buf_ro_write.getvalue())
+            self.assertFalse(write_out["ok"])
+            self.assertEqual(write_out["error"]["code"], "POLICY_DENIED")
+            self.assertFalse(write_out["error"]["mutated"])
+
+            # Invalid QKV_MODE fails closed with INVALID_ARGUMENT
+            with mock.patch.dict(os.environ, {"QKV_MODE": "bogus"}, clear=False):
+                bad_mode = execute_command("system.status", {})
+            self.assertFalse(bad_mode["ok"])
+            self.assertEqual(bad_mode["error"]["code"], "INVALID_ARGUMENT")
 
 
 if __name__ == "__main__":

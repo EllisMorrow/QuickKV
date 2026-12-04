@@ -218,6 +218,49 @@ def _make_resolved(profile, profile_manager, *, live_instance=None, resolution_s
     )
 
 
+def get_env_data_root():
+    """Return sandbox data root from QKV_DATA_ROOT (preferred) or QUICKKV_DATA_ROOT."""
+    for name in ("QKV_DATA_ROOT", "QUICKKV_DATA_ROOT"):
+        raw = os.environ.get(name)
+        if raw is not None and raw.strip():
+            return raw.strip()
+    return None
+
+
+def get_env_mode():
+    """Return execution mode from QKV_MODE if set (validates fail-closed)."""
+    raw = os.environ.get("QKV_MODE")
+    if raw is None or not raw.strip():
+        return None
+    val = raw.strip().lower()
+    if val not in ("auto", "ipc", "offline"):
+        raise AppError(
+            "INVALID_ARGUMENT",
+            f"环境变量 QKV_MODE 值无效：{raw}（仅支持 auto / ipc / offline）。",
+            mutated=False,
+            details={"env": "QKV_MODE", "value": raw, "expected_values": ["auto", "ipc", "offline"]},
+        )
+    return val
+
+
+def is_env_read_only():
+    """Return True if QKV_READ_ONLY enables read-only sandbox protection (fail-closed on typos)."""
+    raw = os.environ.get("QKV_READ_ONLY")
+    if raw is None or not raw.strip():
+        return False
+    val = raw.strip().lower()
+    if val in ("1", "true", "yes", "on"):
+        return True
+    if val in ("0", "false", "no", "off"):
+        return False
+    raise AppError(
+        "INVALID_ARGUMENT",
+        f"环境变量 QKV_READ_ONLY 值无效：{raw}（仅支持 1/0/true/false/yes/no/on/off）。",
+        mutated=False,
+        details={"env": "QKV_READ_ONLY", "value": raw},
+    )
+
+
 def resolve_target(
     *,
     profile_selector=None,
@@ -230,7 +273,7 @@ def resolve_target(
     probe_timeout_ms=400,
 ):
     """Resolve and lock the target QuickKV profile for a CLI/MCP invocation."""
-    env_isolated = os.environ.get("QUICKKV_DATA_ROOT")
+    env_isolated = get_env_data_root()
     explicit_root = data_root_override if data_root_override is not None else env_isolated
 
     if explicit_root is not None:

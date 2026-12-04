@@ -7,7 +7,7 @@ from pathlib import Path
 from app.protocol import AppError, CommandSpec
 from core.composition.document import Choice, Document, Node, Token, new_id
 from core.composition.groups import Catalog, Group, Module, Numeric, Option, TIMESTAMP_ID
-from core.composition.recognition import Recognizer, attach_certain
+from core.composition.recognition import Recognizer, attach_certain, is_modifier_order_canonical
 from core.composition.structure import clean_template_output, dimension_status, template_fragment
 from core.transcription import transcribe
 
@@ -87,6 +87,9 @@ def _serialize_candidate(candidate):
         "literal": candidate.literal,
         "certain": candidate.certain,
         "unassigned_main": candidate.unassigned_main,
+        "prefix_order_canonical": all(
+            getattr(interp, "prefix_order_canonical", True) for interp in candidate.interpretations
+        ),
         "interpretations": [
             {
                 "main": asdict(interp.main),
@@ -94,11 +97,127 @@ def _serialize_candidate(candidate):
                 "suffixes": [asdict(c) for c in interp.suffixes],
                 "suggested_group": interp.suggested_group,
                 "requires_confirmation": interp.requires_confirmation,
+                "prefix_order_canonical": bool(getattr(interp, "prefix_order_canonical", True)),
                 "certain": interp.certain,
             }
             for interp in candidate.interpretations
         ],
     }
+
+
+def _token_prefix_order_canonical(token, catalog):
+    if not token.main.group_id or len(token.prefixes) <= 1:
+        return True
+    group = catalog.group(token.main.group_id)
+    if group is None:
+        return True
+    return is_modifier_order_canonical(token.prefixes, group.prefixes)
+
+
+def _serialize_attached_token(token, catalog):
+    data = asdict(token)
+    data["prefix_order_canonical"] = _token_prefix_order_canonical(token, catalog)
+    return data
+
+
+def _recognize_document(
+    doc,
+    recognizer,
+    catalog,
+    plain_words,
+    *,
+    bounds=None,
+    structured=True,
+    strict_prefix_order=False,
+    kv_only=False,
+    ignore_markdown=False,
+    summary_only=False,
+):
+    candidates = recognizer.scan(
+        doc,
+        bounds=bounds,
+        structured=structured,
+        strict_prefix_order=strict_prefix_order,
+        kv_only=kv_only,
+        ignore_markdown=ignore_markdown,
+    )
+    attached_doc = attach_certain(doc, candidates, plain_words=plain_words)
+
+    existing_ids = {t.id for t in doc.tokens}
+    new_tokens = [t for t in attached_doc.tokens if t.id not in existing_ids]
+    auto_attached = [_serialize_attached_token(t, catalog) for t in new_tokens]
+    needs_conf_candidates = [
+        c for c in candidates if not (c.certain or (c.unassigned_main and c.literal in plain_words))
+    ]
+    needs_confirmation = [_serialize_candidate(c) for c in needs_conf_candidates]
+
+    non_canonical_literals = []
+    non_canonical_count = 0
+    for c in candidates:
+        if any(not getattr(interp, "prefix_order_canonical", True) for interp in c.interpretations):
+            non_canonical_count += 1
+            non_canonical_literals.append(c.literal)
+
+    unique_auto = list(dict.fromkeys(t["literal"] for t in auto_attached))
+    unique_needs = list(dict.fromkeys(c.literal for c in needs_conf_candidates))
+    unique_non_canonical = list(dict.fromkeys(non_canonical_literals))
+
+    if summary_only:
+        return {
+            "total_candidates": len(candidates),
+            "auto_attached_count": len(auto_attached),
+            "needs_confirmation_count": len(needs_confirmation),
+            "non_canonical_prefix_count": non_canonical_count,
+            "unique_auto_attached": unique_auto,
+            "unique_needs_confirmation": unique_needs,
+            "unique_non_canonical_prefix": unique_non_canonical,
+        }
+
+    return {
+        "total_candidates": len(candidates),
+        "auto_attached_count": len(auto_attached),
+        "auto_attached_tokens": auto_attached,
+        "needs_confirmation_count": len(needs_confirmation),
+        "needs_confirmation": needs_confirmation,
+        "non_canonical_prefix_count": non_canonical_count,
+        "all_candidates": [_serialize_candidate(c) for c in candidates],
+        "_unique_auto": unique_auto,
+        "_unique_needs": unique_needs,
+        "_unique_non_canonical": unique_non_canonical,
+    }
+
+
+def _collect_recognize_files(files_arg, dir_arg, *, glob_pattern="*.md", recursive=True):
+    collected = []
+    seen = set()
+
+    def _add(p):
+        resolved = p.resolve()
+        key = os.path.normcase(str(resolved))
+        if key not in seen:
+            seen.add(key)
+            collected.append(resolved)
+
+    if files_arg is not None:
+        if not isinstance(files_arg, list) or not all(isinstance(x, str) and x.strip() for x in files_arg):
+            raise AppError("INVALID_ARGUMENT", "files 必须为非空文件路径字符串列表。", mutated=False)
+        for item in files_arg:
+            p = Path(item)
+            if not p.is_file():
+                raise AppError("NOT_FOUND", f"输入文件不存在：{item}", mutated=False)
+            _add(p)
+
+    if dir_arg is not None:
+        d = Path(str(dir_arg))
+        if not d.is_dir():
+            raise AppError("NOT_FOUND", f"输入目录不存在：{dir_arg}", mutated=False)
+        pattern = str(glob_pattern or "*.md")
+        iterator = d.rglob(pattern) if recursive else d.glob(pattern)
+        for p in sorted(iterator, key=lambda x: str(x).casefold()):
+            if p.is_file():
+                _add(p)
+
+    return collected
 
 
 def _serialize_document(revision, doc, anchor, cursor, candidate_spans=()):
@@ -125,11 +244,90 @@ def _serialize_document(revision, doc, anchor, cursor, candidate_spans=()):
 
 
 def handle_comp_recognize(ctx, args, warnings):
-    """Preview composition recognition over raw text or an existing module document."""
+    """Preview composition recognition over raw text, a module document, or batch files/directories."""
     ctx.flush_composition_ui()
     store = ctx.get_composition_store(create=False)
     catalog = _load_catalog(store)
     structured = bool(args.get("structured", True))
+    summary_only = bool(args.get("summary_only", False))
+    strict_prefix_order = bool(args.get("strict_prefix_order", False))
+    kv_only = bool(args.get("kv_only", False))
+    ignore_markdown = bool(args.get("ignore_markdown", False)) or kv_only
+
+    files_arg = args.get("files")
+    dir_arg = args.get("dir")
+    is_batch = files_arg is not None or dir_arg is not None
+
+    if is_batch:
+        if args.get("text") is not None or args.get("module") is not None:
+            raise AppError("INVALID_ARGUMENT", "批量识别（files/dir）不能与 text 或 module 同时指定。", mutated=False)
+        if args.get("start") is not None or args.get("end") is not None:
+            raise AppError("INVALID_ARGUMENT", "批量识别（files/dir）不支持 start/end 选区参数。", mutated=False)
+        target_files = _collect_recognize_files(
+            files_arg,
+            dir_arg,
+            glob_pattern=args.get("glob") or "*.md",
+            recursive=bool(args.get("recursive", True)),
+        )
+        recognizer = Recognizer(catalog)
+        plain_words = _plain_word_set(ctx)
+
+        per_file = []
+        total_candidates = 0
+        total_auto = 0
+        total_needs = 0
+        total_non_canonical = 0
+        agg_auto = []
+        agg_needs = []
+        agg_non_canonical = []
+
+        for path in target_files:
+            content = path.read_text(encoding="utf-8", errors="replace")
+            doc = Document.from_raw(content)
+            res = _recognize_document(
+                doc,
+                recognizer,
+                catalog,
+                plain_words,
+                structured=structured,
+                strict_prefix_order=strict_prefix_order,
+                kv_only=kv_only,
+                ignore_markdown=ignore_markdown,
+                summary_only=summary_only,
+            )
+            total_candidates += res["total_candidates"]
+            total_auto += res["auto_attached_count"]
+            total_needs += res["needs_confirmation_count"]
+            total_non_canonical += res["non_canonical_prefix_count"]
+            if summary_only:
+                agg_auto.extend(res["unique_auto_attached"])
+                agg_needs.extend(res["unique_needs_confirmation"])
+                agg_non_canonical.extend(res["unique_non_canonical_prefix"])
+                entry = {"path": str(path), **res}
+            else:
+                agg_auto.extend(res.pop("_unique_auto"))
+                agg_needs.extend(res.pop("_unique_needs"))
+                agg_non_canonical.extend(res.pop("_unique_non_canonical"))
+                entry = {"path": str(path), **res}
+            per_file.append(entry)
+
+        return {
+            "batch": True,
+            "structured": structured,
+            "summary_only": summary_only,
+            "strict_prefix_order": strict_prefix_order,
+            "kv_only": kv_only,
+            "ignore_markdown": ignore_markdown,
+            "total_files": len(target_files),
+            "total_candidates": total_candidates,
+            "auto_attached_count": total_auto,
+            "needs_confirmation_count": total_needs,
+            "non_canonical_prefix_count": total_non_canonical,
+            "unique_auto_attached": list(dict.fromkeys(agg_auto)),
+            "unique_needs_confirmation": list(dict.fromkeys(agg_needs)),
+            "unique_non_canonical_prefix": list(dict.fromkeys(agg_non_canonical)),
+            "files": per_file,
+        }
 
     if args.get("text") is not None:
         doc = Document.from_raw(str(args["text"]))
@@ -151,24 +349,34 @@ def handle_comp_recognize(ctx, args, warnings):
         bounds = (start, end)
 
     recognizer = Recognizer(catalog)
-    candidates = recognizer.scan(doc, bounds=bounds, structured=structured)
     plain_words = _plain_word_set(ctx)
-    attached_doc = attach_certain(doc, candidates, plain_words=plain_words)
+    res = _recognize_document(
+        doc,
+        recognizer,
+        catalog,
+        plain_words,
+        bounds=bounds,
+        structured=structured,
+        strict_prefix_order=strict_prefix_order,
+        kv_only=kv_only,
+        ignore_markdown=ignore_markdown,
+        summary_only=summary_only,
+    )
+    res.pop("_unique_auto", None)
+    res.pop("_unique_needs", None)
+    res.pop("_unique_non_canonical", None)
 
-    existing_ids = {t.id for t in doc.tokens}
-    auto_attached = [asdict(t) for t in attached_doc.tokens if t.id not in existing_ids]
-    needs_confirmation = [_serialize_candidate(c) for c in candidates if not (c.certain or (c.unassigned_main and c.literal in plain_words))]
-
-    return {
+    out = {
         "module_id": module_id,
         "structured": structured,
-        "total_candidates": len(candidates),
-        "auto_attached_count": len(auto_attached),
-        "auto_attached_tokens": auto_attached,
-        "needs_confirmation_count": len(needs_confirmation),
-        "needs_confirmation": needs_confirmation,
-        "all_candidates": [_serialize_candidate(c) for c in candidates],
+        "strict_prefix_order": strict_prefix_order,
+        "kv_only": kv_only,
+        "ignore_markdown": ignore_markdown,
+        **res,
     }
+    if summary_only:
+        out["summary_only"] = True
+    return out
 
 
 def handle_comp_reload_markdown(ctx, args, warnings):
@@ -429,9 +637,10 @@ def handle_comp_option_add(ctx, args, warnings):
     catalog = _load_catalog(store)
     group = _find_group(catalog, args.get("group"))
     is_category = bool(args.get("category", False))
+    parent_id = _resolve_option_parent(group.options, args.get("parent"))
     option = Option(
         text=text,
-        parent=str(args.get("parent") or ""),
+        parent=parent_id,
         category=is_category,
         source=str(ctx.paths.composition_library) if (not is_category and group.kind == "ordinary") else "",
         definition=str(args.get("definition") or ""),
@@ -451,6 +660,658 @@ def handle_comp_option_add(ctx, args, warnings):
         store.set_records(records)
     ctx.sync_composition_ui()
     return {"added": True, "group_id": group.id, "option": asdict(option)}
+
+
+def _resolve_option_parent(options_list, raw_parent):
+    parent = str(raw_parent or "").strip()
+    if not parent:
+        return ""
+    by_id = {opt.id: opt for opt in options_list}
+    if parent in by_id:
+        if not by_id[parent].category:
+            raise AppError("VALIDATION_ERROR", f"父级选项 '{parent}' 不是分类节点。", mutated=False)
+        return parent
+    cat_matches = [opt for opt in options_list if opt.category and opt.text == parent]
+    if len(cat_matches) == 1:
+        return cat_matches[0].id
+    if len(cat_matches) > 1:
+        raise AppError(
+            "INVALID_ARGUMENT",
+            f"词组内存在多个同名分类“{parent}”，请改用分类 id 作为 parent。",
+            mutated=False,
+            details={"matches": [{"id": c.id, "text": c.text} for c in cat_matches]},
+        )
+    raise AppError("VALIDATION_ERROR", f"未找到父级分类：{parent}", mutated=False)
+
+
+def _normalize_option_spec(raw_item, index):
+    if isinstance(raw_item, str):
+        text = raw_item.strip()
+        if not text:
+            raise AppError("VALIDATION_ERROR", f"第 {index} 项词汇文本不能为空。", mutated=False)
+        return {"text": text}
+    if isinstance(raw_item, dict):
+        text = str(raw_item.get("text") or "").strip()
+        if not text:
+            raise AppError("VALIDATION_ERROR", f"第 {index} 项词汇/分类文本不能为空。", mutated=False)
+        return raw_item
+    raise AppError("INVALID_ARGUMENT", f"第 {index} 项 options 元素必须为字符串或对象。", mutated=False)
+
+
+def _library_missing_words(library_path, words):
+    if not words:
+        return []
+    path = Path(library_path)
+    present = set()
+    if path.is_file():
+        current = path.read_bytes().decode("utf-8", errors="replace")
+        present = {line.rstrip() for line in current.splitlines()}
+    return [w for w in dict.fromkeys(words) if f"- {w}" not in present]
+
+
+def handle_comp_option_update(ctx, args, warnings):
+    option_id = str(args.get("option_id") or "").strip()
+    if not option_id:
+        raise AppError("INVALID_ARGUMENT", "option_id 不能为空。", mutated=False)
+    ctx.flush_composition_ui()
+    store = ctx.get_composition_store(create=False)
+    if store is None:
+        raise AppError("NOT_FOUND", "组合输入数据库尚未初始化。", mutated=False)
+    catalog = _load_catalog(store)
+    group = _find_group(catalog, args.get("group"))
+    target = next((o for o in group.options if o.id == option_id), None)
+    if target is None:
+        raise AppError("NOT_FOUND", f"词组“{group.name}”中未找到 option_id={option_id}。", mutated=False)
+
+    new_text = str(args["text"]).strip() if args.get("text") is not None else target.text
+    if not new_text:
+        raise AppError("VALIDATION_ERROR", "词汇/分类文本不能为空。", mutated=False)
+    new_category = bool(args["category"]) if args.get("category") is not None else target.category
+    if args.get("parent") is not None:
+        new_parent = _resolve_option_parent(group.options, args.get("parent"))
+    else:
+        new_parent = target.parent
+    new_source = (
+        str(ctx.paths.composition_library)
+        if (not new_category and group.kind == "ordinary")
+        else ""
+    )
+    updated_opt = replace(
+        target,
+        text=new_text,
+        parent=new_parent,
+        category=new_category,
+        source=new_source,
+        definition=str(args["definition"]) if args.get("definition") is not None else target.definition,
+        criteria=str(args["criteria"]) if args.get("criteria") is not None else target.criteria,
+        explanation=str(args["explanation"]) if args.get("explanation") is not None else target.explanation,
+        counterexample=str(args["counterexample"]) if args.get("counterexample") is not None else target.counterexample,
+        pattern=str(args["pattern"]) if args.get("pattern") is not None else target.pattern,
+    )
+    new_options = tuple(updated_opt if o.id == option_id else o for o in group.options)
+    updated_catalog = catalog.replace_group(replace(group, options=new_options))
+    updated_catalog.validate()
+    records = {"catalog": updated_catalog.to_record()}
+    should_publish = (
+        not new_category
+        and group.kind == "ordinary"
+        and args.get("publish_to_library", True)
+        and (new_text != target.text or target.category)
+    )
+    if should_publish:
+        store.add_word(new_text, records)
+        ctx.reload_libraries()
+    else:
+        store.set_records(records)
+    ctx.sync_composition_ui()
+    return {"updated": True, "group_id": group.id, "option": asdict(updated_opt)}
+
+
+def handle_comp_option_batch_add(ctx, args, warnings):
+    raw_options = args.get("options")
+    if not isinstance(raw_options, list) or not raw_options:
+        raise AppError("INVALID_ARGUMENT", "options 必须为非空列表（字符串或选项对象）。", mutated=False)
+
+    dry_run = bool(args.get("dry_run", False))
+    skip_duplicates = bool(args.get("skip_duplicates", False))
+    publish_to_library = bool(args.get("publish_to_library", True))
+
+    ctx.flush_composition_ui()
+    store = ctx.get_composition_store(create=not dry_run)
+    catalog = _load_catalog(store)
+    group = _find_group(catalog, args.get("group"))
+
+    working_options = list(group.options)
+    existing_keys = {(o.parent, bool(o.category), o.text) for o in working_options}
+    added_options = []
+    skipped_items = []
+    words_to_publish = []
+
+    for idx, raw_item in enumerate(raw_options):
+        spec = _normalize_option_spec(raw_item, idx)
+        text = str(spec["text"]).strip()
+        is_category = bool(spec.get("category", False))
+        parent_id = _resolve_option_parent(working_options, spec.get("parent"))
+        dedup_key = (parent_id, is_category, text)
+        if skip_duplicates and dedup_key in existing_keys:
+            skipped_items.append({"index": idx, "text": text, "parent": parent_id, "category": is_category})
+            continue
+        opt_id = str(spec.get("id") or "").strip() or new_id()
+        option = Option(
+            id=opt_id,
+            text=text,
+            parent=parent_id,
+            category=is_category,
+            source=str(ctx.paths.composition_library) if (not is_category and group.kind == "ordinary") else "",
+            definition=str(spec.get("definition") or ""),
+            criteria=str(spec.get("criteria") or ""),
+            explanation=str(spec.get("explanation") or ""),
+            counterexample=str(spec.get("counterexample") or ""),
+            pattern=str(spec.get("pattern") or ""),
+        )
+        working_options.append(option)
+        existing_keys.add(dedup_key)
+        added_options.append(option)
+        if not is_category and group.kind == "ordinary":
+            words_to_publish.append(text)
+
+    updated_group = replace(group, options=tuple(working_options))
+    updated_catalog = catalog.replace_group(updated_group)
+    updated_catalog.validate()
+
+    unique_words = list(dict.fromkeys(words_to_publish))
+    if dry_run:
+        return {
+            "dry_run": True,
+            "group_id": group.id,
+            "added_count": len(added_options),
+            "skipped_count": len(skipped_items),
+            "published_words_count": len(unique_words) if publish_to_library else 0,
+            "options": [asdict(o) for o in added_options],
+            "skipped": skipped_items,
+        }
+
+    records = {"catalog": updated_catalog.to_record()}
+    published_count = 0
+    if unique_words and publish_to_library:
+        store.add_words(unique_words, records)
+        ctx.reload_libraries()
+        published_count = len(unique_words)
+    elif added_options:
+        store.set_records(records)
+    if added_options:
+        ctx.sync_composition_ui()
+
+    return {
+        "added": True,
+        "group_id": group.id,
+        "added_count": len(added_options),
+        "skipped_count": len(skipped_items),
+        "published_words_count": published_count,
+        "options": [asdict(o) for o in added_options],
+        "skipped": skipped_items,
+    }
+
+
+def handle_comp_catalog_apply(ctx, args, warnings):
+    """Declaratively and idempotently apply groups, options, and modules in one atomic transaction."""
+    manifest = args.get("manifest")
+    if manifest is None:
+        if any(k in args for k in ("groups", "modules", "selected_module")):
+            manifest = {
+                k: args[k]
+                for k in ("groups", "modules", "selected_module")
+                if k in args and args[k] is not None
+            }
+    if not isinstance(manifest, dict):
+        raise AppError("INVALID_ARGUMENT", "manifest 必须为包含 groups / modules 的 JSON 对象。", mutated=False)
+
+    groups_spec = manifest.get("groups")
+    modules_spec = manifest.get("modules")
+    if groups_spec is not None and not isinstance(groups_spec, list):
+        raise AppError("INVALID_ARGUMENT", "manifest.groups 必须为列表。", mutated=False)
+    if modules_spec is not None and not isinstance(modules_spec, list):
+        raise AppError("INVALID_ARGUMENT", "manifest.modules 必须为列表。", mutated=False)
+    if groups_spec is None and modules_spec is None and manifest.get("selected_module") is None:
+        raise AppError("INVALID_ARGUMENT", "manifest 至少须包含 groups、modules 或 selected_module 之一。", mutated=False)
+
+    dry_run = bool(args.get("dry_run", False))
+    prune = bool(args.get("prune", False))
+    publish_to_library = bool(args.get("publish_to_library", True))
+
+    ctx.flush_composition_ui()
+    store = ctx.get_composition_store(create=False)
+    catalog = _load_catalog(store)
+
+    existing_groups_by_id = {g.id: g for g in catalog.groups}
+    existing_groups_by_name = {}
+    for g in catalog.groups:
+        existing_groups_by_name.setdefault(g.name, []).append(g)
+
+    existing_modules_by_id = {m.id: m for m in catalog.modules}
+    existing_modules_by_name = {}
+    for m in catalog.modules:
+        existing_modules_by_name.setdefault(m.name, []).append(m)
+
+    # --- Pass 1: Resolve group identities & upsert options ---
+    target_groups_map = {g.id: g for g in catalog.groups}
+    target_group_order = [g.id for g in catalog.groups]
+    declared_group_ids = set()
+    pending_group_links = {}  # gid -> (raw_prefixes, raw_suffixes)
+
+    diff_groups = []
+    stats = {
+        "groups_created": 0,
+        "groups_updated": 0,
+        "groups_deleted": 0,
+        "options_created": 0,
+        "options_updated": 0,
+        "options_deleted": 0,
+        "modules_created": 0,
+        "modules_updated": 0,
+        "modules_deleted": 0,
+    }
+    words_to_publish = []
+    manifest_group_ref_by_name = {}
+
+    for g_idx, g_spec in enumerate(groups_spec or ()):
+        if not isinstance(g_spec, dict):
+            raise AppError("INVALID_ARGUMENT", f"manifest.groups[{g_idx}] 必须为对象。", mutated=False)
+        raw_id = str(g_spec.get("id") or "").strip()
+        raw_name = str(g_spec.get("name") or "").strip()
+
+        existing = None
+        if raw_id and raw_id in existing_groups_by_id:
+            existing = existing_groups_by_id[raw_id]
+        elif not raw_id and raw_name:
+            matches = existing_groups_by_name.get(raw_name, [])
+            if len(matches) == 1:
+                existing = matches[0]
+            elif len(matches) > 1:
+                raise AppError(
+                    "INVALID_ARGUMENT",
+                    f"存在多个同名词组“{raw_name}”，请在 manifest 中显式提供该词组的 id。",
+                    mutated=False,
+                    details={"matches": [{"id": x.id, "name": x.name} for x in matches]},
+                )
+
+        if existing is None and not raw_name:
+            raise AppError("VALIDATION_ERROR", f"manifest.groups[{g_idx}] 新建词组时 name 不能为空。", mutated=False)
+
+        gid = existing.id if existing is not None else (raw_id or new_id())
+        if gid in declared_group_ids:
+            raise AppError("VALIDATION_ERROR", f"manifest.groups 中存在重复词组标识：{gid}", mutated=False)
+        declared_group_ids.add(gid)
+
+        g_name = raw_name or existing.name
+        g_kind = str(g_spec.get("kind") or (existing.kind if existing is not None else "ordinary"))
+        manifest_group_ref_by_name.setdefault(g_name, []).append(gid)
+
+        if "numeric" in g_spec and g_spec["numeric"] is not None:
+            num_cfg = g_spec["numeric"]
+            if not isinstance(num_cfg, dict):
+                raise AppError("INVALID_ARGUMENT", f"词组“{g_name}”的 numeric 必须为对象。", mutated=False)
+            base_num = existing.numeric if existing is not None else Numeric()
+            numeric = Numeric(
+                minimum=str(num_cfg.get("minimum", base_num.minimum)),
+                maximum=str(num_cfg.get("maximum", base_num.maximum)),
+                step=str(num_cfg.get("step", base_num.step)),
+                unit=str(num_cfg.get("unit", base_num.unit)),
+            )
+        else:
+            numeric = existing.numeric if existing is not None else Numeric()
+
+        # Upsert options inside this group
+        base_options = list(existing.options) if existing is not None else []
+        opt_created = 0
+        opt_updated = 0
+        opt_deleted = 0
+
+        if "options" in g_spec and g_spec["options"] is not None:
+            if not isinstance(g_spec["options"], list):
+                raise AppError("INVALID_ARGUMENT", f"词组“{g_name}”的 options 必须为列表。", mutated=False)
+            working = list(base_options)
+            by_id = {o.id: idx for idx, o in enumerate(working)}
+            by_key = {(o.parent, bool(o.category), o.text): idx for idx, o in enumerate(working)}
+            seen_opt_ids = set()
+
+            for o_idx, raw_opt in enumerate(g_spec["options"]):
+                o_spec = _normalize_option_spec(raw_opt, o_idx)
+                o_text = str(o_spec["text"]).strip()
+                o_cat = bool(o_spec.get("category", False))
+                o_parent = _resolve_option_parent(working, o_spec.get("parent"))
+                o_id = str(o_spec.get("id") or "").strip()
+
+                match_idx = None
+                if o_id and o_id in by_id:
+                    match_idx = by_id[o_id]
+                elif (o_parent, o_cat, o_text) in by_key:
+                    match_idx = by_key[(o_parent, o_cat, o_text)]
+
+                src_path = str(ctx.paths.composition_library) if (not o_cat and g_kind == "ordinary") else ""
+                if match_idx is not None:
+                    prev_opt = working[match_idx]
+                    seen_opt_ids.add(prev_opt.id)
+                    new_opt = replace(
+                        prev_opt,
+                        text=o_text,
+                        parent=o_parent,
+                        category=o_cat,
+                        source=prev_opt.source or src_path if (not o_cat and g_kind == "ordinary") else "",
+                        definition=str(o_spec["definition"]) if "definition" in o_spec else prev_opt.definition,
+                        criteria=str(o_spec["criteria"]) if "criteria" in o_spec else prev_opt.criteria,
+                        explanation=str(o_spec["explanation"]) if "explanation" in o_spec else prev_opt.explanation,
+                        counterexample=str(o_spec["counterexample"]) if "counterexample" in o_spec else prev_opt.counterexample,
+                        pattern=str(o_spec["pattern"]) if "pattern" in o_spec else prev_opt.pattern,
+                    )
+                    if new_opt != prev_opt:
+                        working[match_idx] = new_opt
+                        opt_updated += 1
+                    if not o_cat and g_kind == "ordinary":
+                        words_to_publish.append(new_opt.text)
+                else:
+                    created_opt = Option(
+                        id=o_id or new_id(),
+                        text=o_text,
+                        parent=o_parent,
+                        category=o_cat,
+                        source=src_path,
+                        definition=str(o_spec.get("definition") or ""),
+                        criteria=str(o_spec.get("criteria") or ""),
+                        explanation=str(o_spec.get("explanation") or ""),
+                        counterexample=str(o_spec.get("counterexample") or ""),
+                        pattern=str(o_spec.get("pattern") or ""),
+                    )
+                    idx_pos = len(working)
+                    working.append(created_opt)
+                    by_id[created_opt.id] = idx_pos
+                    by_key[(o_parent, o_cat, o_text)] = idx_pos
+                    seen_opt_ids.add(created_opt.id)
+                    opt_created += 1
+                    if not o_cat and g_kind == "ordinary":
+                        words_to_publish.append(created_opt.text)
+
+            if prune:
+                pruned_working = [o for o in working if o.id in seen_opt_ids]
+                opt_deleted = len(working) - len(pruned_working)
+                working = pruned_working
+            final_options = tuple(working)
+        else:
+            final_options = tuple(base_options)
+
+        provisional_group = Group(
+            id=gid,
+            name=g_name,
+            kind=g_kind,
+            options=final_options,
+            prefixes=existing.prefixes if existing is not None else (),
+            suffixes=existing.suffixes if existing is not None else (),
+            numeric=numeric,
+        )
+        target_groups_map[gid] = provisional_group
+        if gid not in target_group_order:
+            target_group_order.append(gid)
+        pending_group_links[gid] = (
+            g_spec.get("prefixes") if "prefixes" in g_spec else None,
+            g_spec.get("suffixes") if "suffixes" in g_spec else None,
+        )
+        stats["options_created"] += opt_created
+        stats["options_updated"] += opt_updated
+        stats["options_deleted"] += opt_deleted
+        diff_groups.append({
+            "id": gid,
+            "name": g_name,
+            "action": "create" if existing is None else "pending_check",
+            "options_created": opt_created,
+            "options_updated": opt_updated,
+            "options_deleted": opt_deleted,
+        })
+
+    # Optional group pruning (never remove built-in timestamp group)
+    pruned_group_ids = set()
+    if prune and groups_spec is not None:
+        for gid in list(target_group_order):
+            if gid not in declared_group_ids and gid != TIMESTAMP_ID:
+                pruned_group_ids.add(gid)
+                removed_g = target_groups_map.pop(gid)
+                target_group_order.remove(gid)
+                stats["groups_deleted"] += 1
+                diff_groups.append({"id": gid, "name": removed_g.name, "action": "delete"})
+
+    # Helper to resolve group ID or unique name against the target catalog
+    target_name_to_ids = {}
+    for gid in target_group_order:
+        g = target_groups_map[gid]
+        target_name_to_ids.setdefault(g.name, []).append(gid)
+
+    def _resolve_group_ref(ref, context_label):
+        token = str(ref or "").strip()
+        if not token:
+            raise AppError("VALIDATION_ERROR", f"{context_label} 包含空的词组引用。", mutated=False)
+        if token in target_groups_map:
+            return token
+        matches = target_name_to_ids.get(token, [])
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise AppError(
+                "INVALID_ARGUMENT",
+                f"{context_label} 引用的词组名“{token}”不唯一，请改用词组 id。",
+                mutated=False,
+                details={"matches": matches},
+            )
+        raise AppError("VALIDATION_ERROR", f"{context_label} 引用的词组不存在：{token}", mutated=False)
+
+    # --- Pass 2: Resolve prefixes/suffixes on groups ---
+    for gid in target_group_order:
+        g = target_groups_map[gid]
+        raw_pre, raw_suf = pending_group_links.get(gid, (None, None))
+        new_pre = (
+            tuple(_resolve_group_ref(r, f"词组“{g.name}”的 prefixes") for r in raw_pre)
+            if raw_pre is not None
+            else tuple(p for p in g.prefixes if p in target_groups_map)
+        )
+        new_suf = (
+            tuple(_resolve_group_ref(r, f"词组“{g.name}”的 suffixes") for r in raw_suf)
+            if raw_suf is not None
+            else tuple(s for s in g.suffixes if s in target_groups_map)
+        )
+        target_groups_map[gid] = replace(g, prefixes=new_pre, suffixes=new_suf)
+
+    # Finalize group diff actions (create vs update vs unchanged)
+    final_diff_groups = []
+    for item in diff_groups:
+        gid = item["id"]
+        if item["action"] == "create":
+            stats["groups_created"] += 1
+            final_diff_groups.append(item)
+        elif item["action"] == "delete":
+            final_diff_groups.append(item)
+        else:
+            prev_g = existing_groups_by_id[gid]
+            curr_g = target_groups_map[gid]
+            if curr_g != prev_g:
+                stats["groups_updated"] += 1
+                item["action"] = "update"
+                final_diff_groups.append(item)
+            else:
+                item["action"] = "unchanged"
+                final_diff_groups.append(item)
+
+    # --- Pass 3: Resolve modules ---
+    target_modules_map = {
+        m.id: replace(m, groups=tuple(g for g in m.groups if g in target_groups_map))
+        for m in catalog.modules
+    }
+    target_module_order = [m.id for m in catalog.modules]
+    declared_module_ids = set()
+    diff_modules = []
+    explicit_selected_from_module = None
+
+    for m_idx, m_spec in enumerate(modules_spec or ()):
+        if not isinstance(m_spec, dict):
+            raise AppError("INVALID_ARGUMENT", f"manifest.modules[{m_idx}] 必须为对象。", mutated=False)
+        raw_id = str(m_spec.get("id") or "").strip()
+        raw_name = str(m_spec.get("name") or "").strip()
+
+        existing = None
+        if raw_id and raw_id in existing_modules_by_id:
+            existing = existing_modules_by_id[raw_id]
+        elif not raw_id and raw_name:
+            matches = existing_modules_by_name.get(raw_name, [])
+            if len(matches) == 1:
+                existing = matches[0]
+            elif len(matches) > 1:
+                raise AppError(
+                    "INVALID_ARGUMENT",
+                    f"存在多个同名模块“{raw_name}”，请在 manifest 中显式提供该模块的 id。",
+                    mutated=False,
+                    details={"matches": [{"id": x.id, "name": x.name} for x in matches]},
+                )
+
+        if existing is None and not raw_name:
+            raise AppError("VALIDATION_ERROR", f"manifest.modules[{m_idx}] 新建模块时 name 不能为空。", mutated=False)
+
+        mid = existing.id if existing is not None else (raw_id or new_id())
+        if mid in declared_module_ids:
+            raise AppError("VALIDATION_ERROR", f"manifest.modules 中存在重复模块标识：{mid}", mutated=False)
+        declared_module_ids.add(mid)
+
+        m_name = raw_name or existing.name
+        if "groups" in m_spec and m_spec["groups"] is not None:
+            if not isinstance(m_spec["groups"], list):
+                raise AppError("INVALID_ARGUMENT", f"模块“{m_name}”的 groups 必须为列表。", mutated=False)
+            m_groups = tuple(_resolve_group_ref(r, f"模块“{m_name}”的 groups") for r in m_spec["groups"])
+        else:
+            m_groups = target_modules_map[mid].groups if mid in target_modules_map else ()
+
+        base_m = existing if existing is not None else Module(name=m_name, id=mid)
+        updated_m = replace(
+            base_m,
+            id=mid,
+            name=m_name,
+            groups=m_groups,
+            shortcut=str(m_spec["shortcut"]) if m_spec.get("shortcut") is not None else base_m.shortcut,
+            show_observations=bool(m_spec["show_observations"]) if m_spec.get("show_observations") is not None else base_m.show_observations,
+            scope_limited=bool(m_spec["scope_limited"]) if m_spec.get("scope_limited") is not None else base_m.scope_limited,
+        )
+        target_modules_map[mid] = updated_m
+        if mid not in target_module_order:
+            target_module_order.append(mid)
+        if m_spec.get("select"):
+            explicit_selected_from_module = mid
+
+        if existing is None:
+            stats["modules_created"] += 1
+            diff_modules.append({"id": mid, "name": m_name, "action": "create"})
+        elif updated_m != existing:
+            stats["modules_updated"] += 1
+            diff_modules.append({"id": mid, "name": m_name, "action": "update"})
+        else:
+            diff_modules.append({"id": mid, "name": m_name, "action": "unchanged"})
+
+    if prune and modules_spec is not None:
+        for mid in list(target_module_order):
+            if mid not in declared_module_ids:
+                removed_m = target_modules_map.pop(mid)
+                target_module_order.remove(mid)
+                stats["modules_deleted"] += 1
+                diff_modules.append({"id": mid, "name": removed_m.name, "action": "delete"})
+        if not target_module_order:
+            raise AppError("VALIDATION_ERROR", "至少必须保留一个组合输入模块。", mutated=False)
+
+    # Resolve selected_module
+    selected_module = catalog.selected_module
+    if manifest.get("selected_module") is not None:
+        sel_ref = str(manifest["selected_module"]).strip()
+        if sel_ref in target_modules_map:
+            selected_module = sel_ref
+        else:
+            m_matches = [m.id for m in target_modules_map.values() if m.name == sel_ref]
+            if len(m_matches) == 1:
+                selected_module = m_matches[0]
+            else:
+                raise AppError("VALIDATION_ERROR", f"selected_module 无法唯一解析：{sel_ref}", mutated=False)
+    elif explicit_selected_from_module is not None:
+        selected_module = explicit_selected_from_module
+    elif selected_module not in target_modules_map:
+        selected_module = target_module_order[0]
+
+    updated_catalog = Catalog(
+        groups=tuple(target_groups_map[gid] for gid in target_group_order),
+        modules=tuple(target_modules_map[mid] for mid in target_module_order),
+        selected_module=selected_module,
+    )
+    # Full validation BEFORE touching SQLite or library file (atomic rollback guarantee)
+    updated_catalog.validate()
+
+    catalog_changed = updated_catalog.to_record() != catalog.to_record()
+    missing_words = _library_missing_words(ctx.paths.composition_library, words_to_publish) if publish_to_library else []
+    has_changes = bool(catalog_changed or missing_words or store is None)
+    selected_changed = selected_module != catalog.selected_module
+
+    summary = {
+        **stats,
+        "selected_module": selected_module,
+        "selected_module_changed": selected_changed,
+        "words_to_publish": len(missing_words),
+    }
+    group_ids_out = {g.name: g.id for g in updated_catalog.groups}
+    module_ids_out = {m.name: m.id for m in updated_catalog.modules}
+
+    if dry_run:
+        return {
+            "dry_run": True,
+            "has_changes": has_changes,
+            "prune": prune,
+            "summary": summary,
+            "diff": {"groups": final_diff_groups, "modules": diff_modules},
+            "group_ids": group_ids_out,
+            "module_ids": module_ids_out,
+        }
+
+    deletions = stats["groups_deleted"] + stats["options_deleted"] + stats["modules_deleted"]
+    if prune and deletions > 0:
+        ctx.require_user_confirmation(
+            "comp.catalog.apply",
+            args,
+            impact_summary=(
+                f"声明式应用（prune=true）将删除 {stats['groups_deleted']} 个词组、"
+                f"{stats['options_deleted']} 个选项、{stats['modules_deleted']} 个模块"
+            ),
+            impact_details={"summary": summary, "diff": {"groups": final_diff_groups, "modules": diff_modules}},
+        )
+
+    if not has_changes:
+        return {
+            "applied": True,
+            "has_changes": False,
+            "summary": summary,
+            "diff": {"groups": final_diff_groups, "modules": diff_modules},
+            "group_ids": group_ids_out,
+            "module_ids": module_ids_out,
+        }
+
+    store = ctx.get_composition_store(create=True)
+    records = {"catalog": updated_catalog.to_record()}
+    if selected_changed:
+        records["active_session"] = selected_module
+
+    if missing_words and publish_to_library:
+        store.add_words(missing_words, records)
+        ctx.reload_libraries()
+    else:
+        store.set_records(records)
+    ctx.sync_composition_ui()
+
+    return {
+        "applied": True,
+        "has_changes": True,
+        "summary": summary,
+        "diff": {"groups": final_diff_groups, "modules": diff_modules},
+        "group_ids": group_ids_out,
+        "module_ids": module_ids_out,
+    }
 
 
 def handle_comp_option_delete(ctx, args, warnings):
@@ -908,16 +1769,24 @@ def handle_comp_recovery_retain_external(ctx, args, warnings):
 def register(dispatcher):
     dispatcher.register(CommandSpec(
         op="comp.recognize",
-        summary="预览组合输入正文或外部文本的组合词与键值识别结果",
+        summary="预览组合输入正文、外部文本或批量目录的组合词与键值识别结果",
         handler=handle_comp_recognize,
         params_schema={
             "type": "object",
             "properties": {
                 "text": {"type": "string", "description": "待识别文本；省略则识别指定模块正文"},
+                "files": {"type": "array", "items": {"type": "string"}, "description": "批量识别文件路径列表"},
+                "dir": {"type": "string", "description": "批量识别目录路径（默认递归扫描 *.md）"},
+                "glob": {"type": "string", "default": "*.md", "description": "配合 dir 使用的文件通配符"},
+                "recursive": {"type": "boolean", "default": True, "description": "是否递归扫描子目录"},
                 "module": {"type": "string"},
                 "start": {"type": "integer"},
                 "end": {"type": "integer"},
                 "structured": {"type": "boolean", "default": True},
+                "summary_only": {"type": "boolean", "default": False, "description": "仅输出统计与去重词汇总，省略冗长的 all_candidates"},
+                "strict_prefix_order": {"type": "boolean", "default": False, "description": "严格要求多前缀按声明顺序排列，乱序降级为待确认"},
+                "kv_only": {"type": "boolean", "default": False, "description": "仅识别结构化键值字段并过滤 Markdown 语法噪声"},
+                "ignore_markdown": {"type": "boolean", "default": False, "description": "忽略 YAML frontmatter、标题、表格、引用与 HTML 锚点"},
             },
         },
     ))
@@ -935,43 +1804,173 @@ def register(dispatcher):
     dispatcher.register(CommandSpec(op="comp.module.list", summary="列出组合输入全部模块", handler=handle_comp_module_list))
     dispatcher.register(CommandSpec(op="comp.module.get", summary="获取单个模块配置", handler=handle_comp_module_get, params_schema={"type": "object", "properties": {"module": {"type": "string"}}}))
     dispatcher.register(CommandSpec(op="comp.module.create", summary="新建组合输入模块", handler=handle_comp_module_create, mutating=True, params_schema={"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "groups": {"type": "array", "items": {"type": "string"}}, "shortcut": {"type": "string"}, "show_observations": {"type": "boolean"}, "scope_limited": {"type": "boolean"}, "select": {"type": "boolean"}}}))
-    dispatcher.register(CommandSpec(op="comp.module.update", summary="更新模块名称、绑定词组或选项", handler=handle_comp_module_update, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.module.select", summary="切换当前活动组合输入模块", handler=handle_comp_module_select, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.module.delete", summary="删除组合输入模块（需 --yes）", handler=handle_comp_module_delete, mutating=True, destructive=True))
+    dispatcher.register(CommandSpec(
+        op="comp.module.update",
+        summary="更新模块名称、绑定词组或选项",
+        handler=handle_comp_module_update,
+        mutating=True,
+        params_schema={"type": "object", "required": ["module"], "properties": {"module": {"type": "string"}, "name": {"type": "string"}, "groups": {"type": "array", "items": {"type": "string"}}, "shortcut": {"type": "string"}, "show_observations": {"type": "boolean"}, "scope_limited": {"type": "boolean"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.module.select",
+        summary="切换当前活动组合输入模块",
+        handler=handle_comp_module_select,
+        mutating=True,
+        params_schema={"type": "object", "required": ["module"], "properties": {"module": {"type": "string"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.module.delete",
+        summary="删除组合输入模块（需人工确认）",
+        handler=handle_comp_module_delete,
+        mutating=True,
+        destructive=True,
+        params_schema={"type": "object", "required": ["module"], "properties": {"module": {"type": "string"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}},
+    ))
 
     dispatcher.register(CommandSpec(op="comp.group.list", summary="列出全部组合输入词组", handler=handle_comp_group_list))
-    dispatcher.register(CommandSpec(op="comp.group.get", summary="获取单个词组及全部选项", handler=handle_comp_group_get))
-    dispatcher.register(CommandSpec(op="comp.group.create", summary="新建组合输入词组（普通/时间戳/数值）", handler=handle_comp_group_create, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.group.update", summary="更新词组名称、前后缀关联或数值规则", handler=handle_comp_group_update, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.group.delete", summary="删除组合输入词组（需 --yes）", handler=handle_comp_group_delete, mutating=True, destructive=True))
+    dispatcher.register(CommandSpec(
+        op="comp.group.get",
+        summary="获取单个词组及全部选项",
+        handler=handle_comp_group_get,
+        params_schema={"type": "object", "required": ["group"], "properties": {"group": {"type": "string"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.group.create",
+        summary="新建组合输入词组（普通/时间戳/数值）",
+        handler=handle_comp_group_create,
+        mutating=True,
+        params_schema={"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "kind": {"type": "string", "enum": ["ordinary", "timestamp", "number"]}, "prefixes": {"type": "array", "items": {"type": "string"}}, "suffixes": {"type": "array", "items": {"type": "string"}}, "numeric": {"type": "object"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.group.update",
+        summary="更新词组名称、前后缀关联或数值规则",
+        handler=handle_comp_group_update,
+        mutating=True,
+        params_schema={"type": "object", "required": ["group"], "properties": {"group": {"type": "string"}, "name": {"type": "string"}, "prefixes": {"type": "array", "items": {"type": "string"}}, "suffixes": {"type": "array", "items": {"type": "string"}}, "numeric": {"type": "object"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.group.delete",
+        summary="删除组合输入词组（需人工确认）",
+        handler=handle_comp_group_delete,
+        mutating=True,
+        destructive=True,
+        params_schema={"type": "object", "required": ["group"], "properties": {"group": {"type": "string"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}},
+    ))
 
-    dispatcher.register(CommandSpec(op="comp.option.add", summary="向词组添加词汇或分类并同步专用词库", handler=handle_comp_option_add, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.option.delete", summary="删除词组选项（需 --yes）", handler=handle_comp_option_delete, mutating=True, destructive=True))
+    dispatcher.register(CommandSpec(
+        op="comp.option.add",
+        summary="向词组添加词汇或分类并同步专用词库",
+        handler=handle_comp_option_add,
+        mutating=True,
+        params_schema={
+            "type": "object",
+            "required": ["group", "text"],
+            "properties": {
+                "group": {"type": "string"},
+                "text": {"type": "string"},
+                "parent": {"type": "string"},
+                "category": {"type": "boolean", "default": False},
+                "definition": {"type": "string"},
+                "criteria": {"type": "string"},
+                "explanation": {"type": "string"},
+                "counterexample": {"type": "string"},
+                "pattern": {"type": "string"},
+                "publish_to_library": {"type": "boolean", "default": True},
+            },
+        },
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.option.update",
+        summary="更新词组内指定词汇或分类的文本、父级分类或说明字段",
+        handler=handle_comp_option_update,
+        mutating=True,
+        params_schema={
+            "type": "object",
+            "required": ["group", "option_id"],
+            "properties": {
+                "group": {"type": "string"},
+                "option_id": {"type": "string"},
+                "text": {"type": "string"},
+                "parent": {"type": "string"},
+                "category": {"type": "boolean"},
+                "definition": {"type": "string"},
+                "criteria": {"type": "string"},
+                "explanation": {"type": "string"},
+                "counterexample": {"type": "string"},
+                "pattern": {"type": "string"},
+                "publish_to_library": {"type": "boolean", "default": True},
+            },
+        },
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.option.batch_add",
+        summary="批量向词组添加多个词汇或分类并在末尾统一原子发布专用词库",
+        handler=handle_comp_option_batch_add,
+        mutating=True,
+        params_schema={
+            "type": "object",
+            "required": ["group", "options"],
+            "properties": {
+                "group": {"type": "string"},
+                "options": {"type": "array", "description": "字符串或选项对象列表"},
+                "skip_duplicates": {"type": "boolean", "default": False},
+                "publish_to_library": {"type": "boolean", "default": True},
+                "dry_run": {"type": "boolean", "default": False},
+            },
+        },
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.option.delete",
+        summary="删除词组选项（需人工确认）",
+        handler=handle_comp_option_delete,
+        mutating=True,
+        destructive=True,
+        params_schema={"type": "object", "required": ["group", "option_id"], "properties": {"group": {"type": "string"}, "option_id": {"type": "string"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}},
+    ))
+    dispatcher.register(CommandSpec(
+        op="comp.catalog.apply",
+        summary="声明式幂等应用词组、选项与模块清单（支持 --dry-run 差异预览与整包原子校验）",
+        handler=handle_comp_catalog_apply,
+        mutating=True,
+        params_schema={
+            "type": "object",
+            "properties": {
+                "manifest": {"type": "object", "description": "包含 groups / modules / selected_module 的清单对象"},
+                "groups": {"type": "array"},
+                "modules": {"type": "array"},
+                "selected_module": {"type": "string"},
+                "dry_run": {"type": "boolean", "default": False},
+                "prune": {"type": "boolean", "default": False, "description": "是否删除清单外的词组/选项/模块（需人工确认）"},
+                "publish_to_library": {"type": "boolean", "default": True},
+                "yes": {"type": "boolean", "default": False},
+            },
+        },
+    ))
 
-    dispatcher.register(CommandSpec(op="comp.doc.get", summary="获取模块正文、大纲节点、组合词 Token 与版本号", handler=handle_comp_doc_get))
-    dispatcher.register(CommandSpec(op="comp.doc.set", summary="整篇写入模块正文（支持 expected_revision 乐观锁）", handler=handle_comp_doc_set, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.doc.splice", summary="按区间替换模块正文内容", handler=handle_comp_doc_splice, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.doc.insert_token", summary="在模块正文插入结构化组合词（前缀+主词+后缀）", handler=handle_comp_doc_insert_token, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.doc.update_token", summary="修改已有组合词的前缀、主词或后缀", handler=handle_comp_doc_update_token, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.doc.render", summary="按模板清理与转写规则渲染模块最终文本", handler=handle_comp_doc_render))
+    dispatcher.register(CommandSpec(op="comp.doc.get", summary="获取模块正文、大纲节点、组合词 Token 与版本号", handler=handle_comp_doc_get, params_schema={"type": "object", "properties": {"module": {"type": "string"}}}))
+    dispatcher.register(CommandSpec(op="comp.doc.set", summary="整篇写入模块正文（支持 expected_revision 乐观锁）", handler=handle_comp_doc_set, mutating=True, params_schema={"type": "object", "required": ["text"], "properties": {"module": {"type": "string"}, "text": {"type": "string"}, "expected_revision": {"type": "integer"}, "auto_recognize": {"type": "boolean"}, "cursor": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(op="comp.doc.splice", summary="按区间替换模块正文内容", handler=handle_comp_doc_splice, mutating=True, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "start": {"type": "integer"}, "end": {"type": "integer"}, "text": {"type": "string"}, "expected_revision": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(op="comp.doc.insert_token", summary="在模块正文插入结构化组合词（前缀+主词+后缀）", handler=handle_comp_doc_insert_token, mutating=True, params_schema={"type": "object", "required": ["main"], "properties": {"module": {"type": "string"}, "main": {}, "prefixes": {"type": "array"}, "suffixes": {"type": "array"}, "position": {"type": "integer"}, "expected_revision": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(op="comp.doc.update_token", summary="修改已有组合词的前缀、主词或后缀", handler=handle_comp_doc_update_token, mutating=True, params_schema={"type": "object", "required": ["token_id"], "properties": {"token_id": {"type": "string"}, "module": {"type": "string"}, "main": {}, "prefixes": {"type": "array"}, "suffixes": {"type": "array"}, "expected_revision": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(op="comp.doc.render", summary="按模板清理与转写规则渲染模块最终文本", handler=handle_comp_doc_render, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "clean_template": {"type": "boolean"}, "apply_transcription": {"type": "boolean"}}}))
 
-    dispatcher.register(CommandSpec(op="comp.snippet.list", summary="列出全部组合输入片段", handler=handle_comp_snippet_list))
-    dispatcher.register(CommandSpec(op="comp.snippet.create", summary="从文本或大纲分支创建片段", handler=handle_comp_snippet_create, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.snippet.insert", summary="按顺序将一个或多个片段插入模块正文", handler=handle_comp_snippet_insert, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.snippet.delete", summary="删除片段（需 --yes）", handler=handle_comp_snippet_delete, mutating=True, destructive=True))
+    dispatcher.register(CommandSpec(op="comp.snippet.list", summary="列出全部组合输入片段", handler=handle_comp_snippet_list, params_schema={"type": "object", "properties": {"module": {"type": "string"}}}))
+    dispatcher.register(CommandSpec(op="comp.snippet.create", summary="从文本或大纲分支创建片段", handler=handle_comp_snippet_create, mutating=True, params_schema={"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "module": {"type": "string"}, "text": {"type": "string"}, "line_index": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(op="comp.snippet.insert", summary="按顺序将一个或多个片段插入模块正文", handler=handle_comp_snippet_insert, mutating=True, params_schema={"type": "object", "properties": {"snippet_id": {"type": "string"}, "snippet_ids": {"type": "array", "items": {"type": "string"}}, "module": {"type": "string"}, "position": {"type": "integer"}, "expected_revision": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(op="comp.snippet.delete", summary="删除片段（需人工确认）", handler=handle_comp_snippet_delete, mutating=True, destructive=True, params_schema={"type": "object", "required": ["snippet_id"], "properties": {"snippet_id": {"type": "string"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}}))
 
     dispatcher.register(CommandSpec(op="comp.framework.list", summary="列出全部观察框架", handler=handle_comp_framework_list))
-    dispatcher.register(CommandSpec(op="comp.framework.save", summary="新建或更新观察框架", handler=handle_comp_framework_save, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.framework.status", summary="计算模块大纲各观察维度记录状态", handler=handle_comp_framework_status))
+    dispatcher.register(CommandSpec(op="comp.framework.save", summary="新建或更新观察框架", handler=handle_comp_framework_save, mutating=True, params_schema={"type": "object", "required": ["name", "paths"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "paths": {"type": "array", "items": {"type": "string"}}}}))
+    dispatcher.register(CommandSpec(op="comp.framework.status", summary="计算模块大纲各观察维度记录状态", handler=handle_comp_framework_status, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "root_line": {"type": "integer"}, "framework_id": {"type": "string"}}}))
 
     dispatcher.register(CommandSpec(op="comp.pref.get", summary="获取组合输入偏好设置", handler=handle_comp_pref_get))
-    dispatcher.register(CommandSpec(op="comp.pref.set", summary="设置组合输入偏好项", handler=handle_comp_pref_set, mutating=True))
+    dispatcher.register(CommandSpec(op="comp.pref.set", summary="设置组合输入偏好项", handler=handle_comp_pref_set, mutating=True, params_schema={"type": "object", "required": ["key", "value"], "properties": {"key": {"type": "string"}, "value": {}}}))
 
     dispatcher.register(CommandSpec(op="comp.backup.list", summary="列出组合输入备份文件", handler=handle_comp_backup_list))
-    dispatcher.register(CommandSpec(op="comp.backup.create", summary="创建组合输入便携备份包", handler=handle_comp_backup_create, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.backup.verify", summary="校验组合输入备份包完整性", handler=handle_comp_backup_verify))
-    dispatcher.register(CommandSpec(op="comp.backup.restore", summary="恢复组合输入备份（自动建保护快照，需 --yes）", handler=handle_comp_backup_restore, mutating=True, destructive=True))
+    dispatcher.register(CommandSpec(op="comp.backup.create", summary="创建组合输入便携备份包", handler=handle_comp_backup_create, mutating=True, params_schema={"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string"}, "include_drafts": {"type": "boolean"}}}))
+    dispatcher.register(CommandSpec(op="comp.backup.verify", summary="校验组合输入备份包完整性", handler=handle_comp_backup_verify, params_schema={"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}}}))
+    dispatcher.register(CommandSpec(op="comp.backup.restore", summary="恢复组合输入备份（自动建保护快照，需人工确认）", handler=handle_comp_backup_restore, mutating=True, destructive=True, params_schema={"type": "object", "required": ["path"], "properties": {"path": {"type": "string"}, "include_drafts": {"type": "boolean"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}}))
 
     dispatcher.register(CommandSpec(op="comp.recovery.status", summary="检查组合输入专用词库是否存在待恢复事务", handler=handle_comp_recovery_status))
     dispatcher.register(CommandSpec(op="comp.recovery.recover", summary="尝试恢复未完成的组合输入词库事务", handler=handle_comp_recovery_recover, mutating=True))
-    dispatcher.register(CommandSpec(op="comp.recovery.retain_external", summary="归档挂起事务并保留外部词库版本（需 --yes）", handler=handle_comp_recovery_retain_external, mutating=True, destructive=True))
+    dispatcher.register(CommandSpec(op="comp.recovery.retain_external", summary="归档挂起事务并保留外部词库版本（需人工确认）", handler=handle_comp_recovery_retain_external, mutating=True, destructive=True, params_schema={"type": "object", "properties": {"yes": {"type": "boolean"}}}))
