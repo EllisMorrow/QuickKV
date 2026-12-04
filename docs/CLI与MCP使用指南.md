@@ -4,6 +4,8 @@ QuickKV 提供面向 AI Agent 与自动化脚本的命令行入口 `qkv.exe`（�
 
 ## 1. 快速上手（AI 推荐显式传 `--json`）
 
+如果你想把口述整理成每日笔记，可以先看 [用法分享：口述生成每日笔记](../README.md#用法分享口述生成每日笔记)。QuickKV 可以预览组合输入识别结果或录入模块，AI 可通过笔记工具的接口或文件操作保存每日笔记。
+
 ```powershell
 # 查看当前锁定的资料库、桌面运行态、授权开关与数据统计
 qkv status --json
@@ -56,9 +58,10 @@ qkv continuous draft submit --allow-inject --wait --json
 
 ## 3. 授权与两阶段人工确认护栏
 
-所有敏感能力默认关闭，须由用户在桌面托盘 **「AI / CLI 控制权限」** 或 `config.ini` 的 `[CLI]` 节中主动开启，AI 无法通过 `qkv config set` 自行提权：
+**总开关默认开启**（`[CLI] enabled = True`）。可在托盘「AI / CLI 控制权限」中关闭「启用本地 CLI / MCP 控制」。
 
-- `[CLI] enabled = True`：本地 CLI / MCP 控制总开关
+**以下敏感能力默认关闭**。用户可在同一托盘菜单或 `config.ini` 的 `[CLI]` 节中主动开启。AI 无法通过 `qkv config set` 修改这些权限。
+
 - `[CLI] allow_paste_injection = False`：允许 `output paste` / `continuous draft submit`（Ctrl+V / Ctrl+Shift+V）
 - `[CLI] allow_key_simulation = False`：允许模拟按键输入模式（`typing`）
 - `[CLI] allow_clipboard_history_read = False`：允许 CLI / MCP 读取剪贴板历史
@@ -67,9 +70,23 @@ qkv continuous draft submit --allow-inject --wait --json
 
 对高影响破坏性操作（删除词条、批量含删除、清空剪贴板、覆盖恢复备份、资料库迁移、删除模块/词组/选项/片段、保留外部词库覆盖），AI 传入 `--yes` 仅代表调用意图，不代表用户确认；CLI、`qkv call` 与 MCP 统一拦截并返回 `USER_CONFIRMATION_REQUIRED` + 影响摘要 + 一次性 `confirmation_id`。默认仅允许用户本人在桌面托盘 **「审核待确认的高影响操作…」** 批准（或在用户主动开启 `allow_tty_confirm = True` 后于交互式终端执行 `qkv confirm approve <confirmation_id>`），批准后携带 `--confirm-id` / `confirmation_id` 单次消费即作废。
 
+### CLI 退出码速查
+
+| 退出码 | 含义 | 常见情况 |
+| --- | --- | --- |
+| `0` | 命令成功 | 查询落字时，通过 `data.status` 区分按键已发送、已取消和失败 |
+| `1` | 内部或存储错误 | 读取或保存失败 |
+| `2` | 参数或语法错误 | 参数缺失、模板或转写语法有误 |
+| `3` | 找不到目标 | 词条或操作 ID 不存在 |
+| `4` | 冲突或结果待确认 | 版本冲突、写入超时或重试已过期 |
+| `5` | 前置条件未满足 | 桌面端未运行、多个实例需要指定目标、落字窗口无法确定 |
+| `6` | 权限不足或等待人工确认 | 落字权限未开启、删除操作待审批 |
+
+脚本可用退出码决定如何处理，并从 JSON 的 `error.code` 读取具体原因。遇到写入结果未知时，保留原请求 ID 并按前文的重试规则处理。
+
 ## 4. 本地 MCP Server 接入示例
 
-在支持 stdio MCP 的客户端中配置（零网络暴露）：
+在支持 stdio MCP 的客户端中配置。QuickKV 的 MCP 服务通过本机标准输入输出通信，无需开放网络端口。AI 客户端如何处理读取到的数据，取决于它自身的设置。
 
 ```json
 {
