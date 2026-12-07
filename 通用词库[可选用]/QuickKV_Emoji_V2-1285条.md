@@ -1,0 +1,1285 @@
+- ✅ ``bm:状态、完成、确定、通过、搞定、已解决、正确、可用、done、ok、pass、check``
+- ☑️ ``bm:状态、勾选框、待办完成、已选、复选、勾选、checked、checkbox、todo``
+- ✔️ ``bm:状态、对勾、确认、完成、已核对、正确、check、yes、tick``
+- ❌ ``bm:状态、错误、取消、失败、不通过、关闭、禁止、驳回、fail、wrong、no、cancel``
+- ✖️ ``bm:状态、叉号、乘号、关闭、取消、错误、close、cross、cancel``
+- ❎ ``bm:状态、方框叉、取消、否定、错误、不选、cross、no``
+- ⭕ ``bm:状态、圆圈、圈出、允许、同意、重点、圈、circle、ok``
+- 🚫 ``bm:状态、禁止、禁用、不允许、屏蔽、拉黑、ban、prohibited、no``
+- ⛔ ``bm:状态、禁止通行、拦截、阻塞、严禁、停、stop、blocked、entry``
+- 🛑 ``bm:状态、停止、暂停、红牌、停下、stop、halt``
+- 💯 ``bm:状态、满分、百分百、完美、绝对、太强了、100、perfect、score``
+- 🆕 ``bm:状态、新增、最新、新品、新功能、new、fresh``
+- 🆙 ``bm:状态、升级、上升、更新、提升、up、upgrade``
+- 🆗 ``bm:状态、OK、可以、没问题、同意、确认、okay``
+- 🆒 ``bm:状态、酷、很棒、帅、cool、nice``
+- 🆓 ``bm:状态、免费、白嫖、自由、开源、free``
+- 🆚 ``bm:状态、对比、PK、对抗、比较、vs、versus``
+- 🆘 ``bm:警示、求救、救命、紧急求助、救急、sos、help``
+- 🆔 ``bm:标识、ID、身份、账号、编号、identity``
+- ⚠️ ``bm:警示、状态、警告、注意、风险、小心、坑、避坑、warning、alert、risk``
+- 🚨 ``bm:警示、状态、警报、紧急、严重问题、报警、红灯、emergency、alarm、urgent``
+- ❗ ``bm:警示、感叹号、重要、重点、强提醒、必须看、important、exclamation``
+- ❕ ``bm:警示、白色感叹号、轻提醒、注意、小提示、notice、exclamation``
+- ❓ ``bm:警示、问号、疑问、问题、为什么、待解、question、ask``
+- ❔ ``bm:警示、白色问号、待确认、不确定、轻疑问、question、maybe``
+- ‼️ ``bm:警示、双感叹号、非常紧急、极其重要、重磅、urgent、bangbang``
+- ⁉️ ``bm:警示、感叹问号、震惊疑问、怎么回事、真的假的、interrobang、what``
+- 🚸 ``bm:警示、注意儿童、小心行人、学校路段、注意、crossing、children``
+- 🔰 ``bm:警示、新手、初学者、入门、萌新、beginner、newbie``
+- 📛 ``bm:标识、名牌、标签、徽章、名字、badge、name``
+- 🔱 ``bm:标识、三叉戟、权杖、标志、强力、trident、emblem``
+- ⚜️ ``bm:标识、鸢尾花、徽章、经典、装饰、fleur``
+- 🧿 ``bm:警示、护身符、避坑、防呆、防护、保佑、amulet、safe``
+- 🛡️ ``bm:警示、盾牌、保护、安全、风控、防御、shield、security``
+- 🔥 ``bm:状态、火、热门、爆款、很强、加油、太燃了、fire、hot``
+- ⚡ ``bm:状态、闪电、快速、效率、性能、触发、快、lightning、fast``
+- ✨ ``bm:状态、闪光、优化、亮点、润色、精致、漂亮、sparkles、polish``
+- 🌟 ``bm:状态、闪亮星、高光、优秀、加分项、突出、highlight、star``
+- ⭐ ``bm:状态、星星、收藏、重点、优先、推荐、喜欢、star、favorite``
+- 💡 ``bm:状态、灯泡、灵感、想法、点子、启发、想通了、idea、insight``
+- 🚀 ``bm:状态、火箭、起飞、发布、上线、加速、冲、rocket、launch``
+- 🎯 ``bm:状态、靶心、目标、聚焦、核心、命中、精准、target、goal``
+- 📌 ``bm:状态、图钉、钉住、固定、置顶、待办、重点、pin、pinned``
+- 📍 ``bm:状态、定位、位置、坐标、地点、所在处、location、place``
+- 🔖 ``bm:状态、书签、收藏、稍后看、标记、入口、bookmark、mark``
+- 🏷️ ``bm:状态、标签、分类、标注、关键词、tag、label``
+- ♻️ ``bm:状态、循环、复用、环保、回收、迭代、recycle、reuse``
+- 🔴 ``bm:圆点、红色圆点、红点、红灯、异常、高风险、阻塞、red、dot``
+- 🟠 ``bm:圆点、橙色圆点、橙点、中等、提示、橙灯、orange、dot``
+- 🟡 ``bm:圆点、黄色圆点、黄点、黄灯、待观察、提醒、谨慎、yellow、dot``
+- 🟢 ``bm:圆点、绿色圆点、绿点、绿灯、正常、在线、通过、green、dot``
+- 🔵 ``bm:圆点、蓝色圆点、蓝点、信息、说明、记录、blue、info、dot``
+- 🟣 ``bm:圆点、紫色圆点、紫点、特征、实验、purple、dot``
+- 🟤 ``bm:圆点、棕色圆点、棕点、咖啡色、brown、dot``
+- ⚫ ``bm:圆点、黑色圆点、黑点、实心圆、重点、black、dot``
+- ⚪ ``bm:圆点、白色圆点、白点、空白、中性、待定、white、dot``
+- 🟥 ``bm:色块、红色方块、红块、错误、危险、红、red、square``
+- 🟧 ``bm:色块、橙色方块、橙块、警告、橙、orange、square``
+- 🟨 ``bm:色块、黄色方块、黄块、注意、待定、黄、yellow、square``
+- 🟩 ``bm:色块、绿色方块、绿块、通过、正常、完成、绿、green、square``
+- 🟦 ``bm:色块、蓝色方块、蓝块、信息、说明、蓝、blue、square``
+- 🟪 ``bm:色块、紫色方块、紫块、扩展、紫、purple、square``
+- 🟫 ``bm:色块、棕色方块、棕块、木色、棕、brown、square``
+- ⬛ ``bm:色块、黑色大方块、黑块、黑色、方块、black、square``
+- ⬜ ``bm:色块、白色大方块、白块、白色、方块、white、square``
+- ◼️ ``bm:色块、黑色中方块、中黑块、方块、black、square``
+- ◻️ ``bm:色块、白色中方块、中白块、方块、white、square``
+- ◾ ``bm:色块、黑色小方块、小黑块、项目符号、black、square``
+- ◽ ``bm:色块、白色小方块、小白块、项目符号、white、square``
+- ▪️ ``bm:色块、黑色微方块、微黑块、圆点替代、bullet、black``
+- ▫️ ``bm:色块、白色微方块、微白块、项目符号、bullet、white``
+- 🔶 ``bm:几何、大橙菱形、橙色菱形、菱形、重点、diamond、orange``
+- 🔷 ``bm:几何、大蓝菱形、蓝色菱形、菱形、条目、diamond、blue``
+- 🔸 ``bm:几何、小橙菱形、小菱形、分段、列表、diamond、small``
+- 🔹 ``bm:几何、小蓝菱形、小菱形、子项、列表、diamond、small``
+- 💠 ``bm:几何、菱形花、可爱、装饰、蓝菱形、diamond、kawaii``
+- 🔘 ``bm:几何、单选按钮、圆环点、选中、按钮、radio、button``
+- 🔳 ``bm:几何、白框黑方、方框、按钮、square、button``
+- 🔲 ``bm:几何、黑框白方、方框、按钮、square、button``
+- 🔺 ``bm:几何、红三角上、向上三角、上涨、突破、triangle、up``
+- 🔻 ``bm:几何、红三角下、向下三角、下跌、回落、triangle、down``
+- ➕ ``bm:符号、加号、新增、添加、增加、plus、add``
+- ➖ ``bm:符号、减号、减少、删除、移除、minus、remove``
+- ➗ ``bm:符号、除号、除法、分割、divide、math``
+- ✳️ ``bm:符号、八角星号、星号、特殊标记、重点、asterisk、star``
+- ✴️ ``bm:符号、八角星、星标、亮点、特殊、star、eight``
+- ❇️ ``bm:符号、火花、星光、小花、点缀、sparkle、star``
+- ➰ ``bm:符号、卷曲、回环、线圈、loop、curl``
+- ➿ ``bm:符号、双卷曲、语音信箱、循环、voicemail、loop``
+- 〰️ ``bm:符号、波浪线、起伏、大概、wavy、dash``
+- ♾️ ``bm:符号、无穷大、无限、永远、循环、infinity、forever``
+- ⬆️ ``bm:箭头、向上、上箭头、上升、增加、上移、up、arrow``
+- ⬇️ ``bm:箭头、向下、下箭头、下降、减少、下移、down、arrow``
+- ➡️ ``bm:箭头、向右、右箭头、下一步、继续、推进、right、next``
+- ⬅️ ``bm:箭头、向左、左箭头、返回、上一步、撤回、left、back``
+- ↗️ ``bm:箭头、右上、斜向上、增长、外链、up right、arrow``
+- ↘️ ``bm:箭头、右下、斜向下、下降、趋势向下、down right、arrow``
+- ↙️ ``bm:箭头、左下、斜向下、回落、down left、arrow``
+- ↖️ ``bm:箭头、左上、斜向上、回溯、up left、arrow``
+- ↔️ ``bm:箭头、左右双向、双向、对照、互相、both、left right``
+- ↕️ ``bm:箭头、上下双向、垂直、升降、纵向、vertical、up down``
+- ↩️ ``bm:箭头、左折返、回车、返回、撤回、reply、return``
+- ↪️ ``bm:箭头、右折返、转发、继续、跳转、forward、arrow``
+- ⤴️ ``bm:箭头、弯向上、向上转折、上升、curve up、arrow``
+- ⤵️ ``bm:箭头、弯向下、向下转折、下转、curve down、arrow``
+- 🔄 ``bm:箭头、刷新、同步、更新、重试、reload、sync、refresh``
+- 🔃 ``bm:箭头、顺时针、循环刷新、更新、clockwise、refresh``
+- 🔙 ``bm:箭头、BACK、返回、回到、上一步、return``
+- 🔚 ``bm:箭头、END、结束、结尾、收尾、finish``
+- 🔛 ``bm:箭头、ON、开启、打开、进行中、active``
+- 🔜 ``bm:箭头、SOON、即将、很快、敬请期待、coming``
+- 🔝 ``bm:箭头、TOP、置顶、顶部、榜首、up``
+- ▶️ ``bm:播放、开始、播放键、右三角、运行、play、start``
+- ⏸️ ``bm:播放、暂停、挂起、等待、pause``
+- ⏹️ ``bm:播放、停止、终止、结束、stop``
+- ⏺️ ``bm:播放、录制、记录、红圆、record``
+- ⏯️ ``bm:播放、播放暂停、切换、继续暂停、play pause``
+- ◀️ ``bm:播放、倒退、左三角、上一个、reverse、back``
+- ⏭️ ``bm:播放、下一首、下一个、跳过、next、skip``
+- ⏮️ ``bm:播放、上一首、上一个、回到开头、previous``
+- ⏩ ``bm:播放、快进、加速、双右三角、fast forward``
+- ⏪ ``bm:播放、快退、回退、双左三角、rewind``
+- 🔼 ``bm:播放、上三角、展开、向上、up triangle``
+- 🔽 ``bm:播放、下三角、收起、向下、down triangle``
+- ⏫ ``bm:播放、双上三角、快速向上、置顶、fast up``
+- ⏬ ``bm:播放、双下三角、快速向下、置底、fast down``
+- ⏏️ ``bm:播放、弹出、退出、卸载、eject``
+- 🔀 ``bm:播放、随机播放、打乱、混排、shuffle``
+- 🔁 ``bm:播放、循环播放、重复、复盘、repeat、loop``
+- 🔂 ``bm:播放、单曲循环、重复一次、单曲、repeat one``
+- 🅿️ ``bm:标识、停车、停车场、P、parking``
+- ℹ️ ``bm:标识、信息、说明、详情、关于、info``
+- 📶 ``bm:标识、信号、信号格、网络满格、signal、wifi``
+- 🛜 ``bm:标识、无线网、WiFi、网络、热点、wireless``
+- ♿ ``bm:标识、无障碍、轮椅、残障通道、accessible``
+- 🚹 ``bm:标识、男厕、男生、洗手间、men、restroom``
+- 🚺 ``bm:标识、女厕、女生、洗手间、women、restroom``
+- 🚻 ``bm:标识、洗手间、卫生间、厕所、restroom、wc``
+- 🚾 ``bm:标识、厕所、WC、卫生间、洗手间、toilet``
+- 🚼 ``bm:标识、母婴室、婴儿、宝宝、baby``
+- 🚮 ``bm:标识、垃圾桶、扔垃圾、分类、litter、trash``
+- 🎦 ``bm:标识、电影院、电影、放映、cinema``
+- 🅰️ ``bm:标识、A型、血型A、字母A、a``
+- 🅱️ ``bm:标识、B型、血型B、字母B、b``
+- 🆎 ``bm:标识、AB型、血型AB、血型、ab``
+- 🅾️ ``bm:标识、O型、血型O、字母O、o``
+- 🔠 ``bm:标识、大写字母、大写、ABC、uppercase``
+- 🔡 ``bm:标识、小写字母、小写、abc、lowercase``
+- 🔢 ``bm:标识、数字输入、数字、123、numbers``
+- 🔣 ``bm:标识、符号输入、符号、特殊符号、symbols``
+- 🔤 ``bm:标识、字母输入、字母、英文、abc``
+- 🈁 ``bm:标识、这里、此处、日文按钮、here、koko``
+- 🈂️ ``bm:标识、服务、服务费、日文服务、service``
+- 🈷️ ``bm:标识、月、月度、每月、month``
+- 🈶 ``bm:标识、有、可用、存在、available``
+- 🈯 ``bm:标识、指、指定、保留、reserved``
+- 🉐 ``bm:标识、得、划算、特惠、bargain``
+- 🈹 ``bm:标识、割、打折、折扣、discount``
+- 🈚 ``bm:标识、无、免费、没有、none、free``
+- 🈲 ``bm:标识、禁、禁止、禁用、forbidden``
+- 🉑 ``bm:标识、可、可以、通过、acceptable``
+- 🈸 ``bm:标识、申、申请、申报、apply``
+- 🈴 ``bm:标识、合、合格、通过、pass``
+- 🈳 ``bm:标识、空、空闲、空位、empty``
+- 🈺 ``bm:标识、营、营业中、开放、open``
+- 🈵 ``bm:标识、满、满员、已满、full``
+- 0️⃣ ``bm:数字、0、零、数字0、zero``
+- 1️⃣ ``bm:数字、1、一、数字1、第一、one``
+- 2️⃣ ``bm:数字、2、二、数字2、第二、two``
+- 3️⃣ ``bm:数字、3、三、数字3、第三、three``
+- 4️⃣ ``bm:数字、4、四、数字4、第四、four``
+- 5️⃣ ``bm:数字、5、五、数字5、第五、five``
+- 6️⃣ ``bm:数字、6、六、数字6、第六、six``
+- 7️⃣ ``bm:数字、7、七、数字7、第七、seven``
+- 8️⃣ ``bm:数字、8、八、数字8、第八、eight``
+- 9️⃣ ``bm:数字、9、九、数字9、第九、nine``
+- 🔟 ``bm:数字、10、十、数字10、第十、ten``
+- #️⃣ ``bm:数字、井号、话题、标签、hashtag、sharp``
+- *️⃣ ``bm:数字、星号、乘号、通配、asterisk、star``
+- 😀 ``bm:笑脸、开心、高兴、愉快、大笑、笑、smile、happy、grin``
+- 😃 ``bm:笑脸、哈哈、开心、快乐、张嘴笑、happy、smile``
+- 😄 ``bm:笑脸、眯眼笑、开心、哈哈、愉快、laugh、happy``
+- 😁 ``bm:笑脸、露齿笑、龇牙、嘿嘿、尴尬笑、开心、grin、cheese``
+- 😆 ``bm:笑脸、笑死、爆笑、大笑、太好笑、哈哈、laugh、xd``
+- 😅 ``bm:笑脸、苦笑、流汗笑、尴尬、绷不住、压力、sweat、awkward``
+- 😂 ``bm:笑脸、笑哭、笑死、破涕为笑、哈哈、太好笑、lol、joy``
+- 🤣 ``bm:笑脸、爆笑、笑疯、满地打滚、笑不活、哈哈、rofl、lmao``
+- 😊 ``bm:笑脸、微笑、温暖、柔和、害羞、礼貌、blush、smile``
+- 😇 ``bm:笑脸、天使、无辜、善良、乖巧、angel、innocent``
+- 🙂 ``bm:笑脸、礼貌微笑、呵呵、淡定、微笑、无语、slight、smile``
+- 🙃 ``bm:笑脸、倒脸、反讽、无奈、阴阳、无语、upside down、irony``
+- 🫠 ``bm:笑脸、融化、摆烂、社死、绝望笑、绷不住、melt、melting``
+- 😉 ``bm:笑脸、眨眼、暗示、懂的都懂、使眼色、wink``
+- 😌 ``bm:笑脸、释然、安心、放松、舒服、relieved、calm``
+- 😍 ``bm:笑脸、爱心眼、喜欢、惊艳、迷恋、太爱了、heart eyes、love``
+- 🥰 ``bm:笑脸、幸福、喜欢、温柔、暖心、爱你、love、hearts``
+- 😘 ``bm:笑脸、飞吻、亲亲、么么哒、爱你、kiss、love``
+- 😗 ``bm:笑脸、亲吻、啵啵、亲一口、kiss``
+- 😙 ``bm:笑脸、微笑亲、亲亲、比心、kiss、smile``
+- 😚 ``bm:笑脸、闭眼亲、害羞亲、亲亲、kiss、blush``
+- 🤩 ``bm:笑脸、星星眼、崇拜、惊艳、太棒了、期待、star、amazing``
+- 🥹 ``bm:笑脸、忍泪感动、泪目、感动、谢谢、委屈、touched、holding back tears``
+- 😋 ``bm:搞怪、好吃、馋、美味、满足、干饭、yum、delicious``
+- 😛 ``bm:搞怪、吐舌、调皮、略略略、tongue、playful``
+- 😜 ``bm:搞怪、眨眼吐舌、鬼脸、调皮、皮一下、wink、tongue``
+- 🤪 ``bm:搞怪、发癫、抽象、疯了、搞怪脸、crazy、zany``
+- 😝 ``bm:搞怪、眯眼吐舌、玩笑、鬼脸、哈哈哈、prank、tongue``
+- 🤑 ``bm:搞怪、钱眼、发财、赚钱、贪财、发大财、money、rich``
+- 🤗 ``bm:搞怪、抱抱、拥抱、欢迎、支持、抱一下、hug``
+- 🤭 ``bm:搞怪、捂嘴笑、偷笑、吃瓜、哎呀、oops、giggle``
+- 🫢 ``bm:搞怪、捂嘴惊讶、吃惊、天哪、嘘、oops、gasp``
+- 🫣 ``bm:搞怪、偷看、不敢看、害羞、暗中观察、peek、shy``
+- 🤫 ``bm:搞怪、嘘、保密、安静、别说话、quiet、shh``
+- 😏 ``bm:搞怪、得意、坏笑、暗爽、懂的、smirk、sly``
+- 🤓 ``bm:搞怪、书呆子、眼镜脸、学霸、技术宅、nerd、geek``
+- 😎 ``bm:搞怪、墨镜、酷、大佬、稳了、帅、cool、sunglasses``
+- 🥸 ``bm:搞怪、伪装、乔装、胡子眼镜、卧底、disguise``
+- 🤠 ``bm:搞怪、牛仔、西部、潇洒、cowboy、yeehaw``
+- 🥳 ``bm:搞怪、派对、庆祝、生日快乐、狂欢、party、celebrate``
+- 🤔 ``bm:思考、疑惑、琢磨、想想、嗯、为什么、thinking、hmm``
+- 🫡 ``bm:思考、敬礼、收到、遵命、respect、明白、salute、roger``
+- 🤐 ``bm:思考、闭嘴、保密、拉链嘴、不说了、zip、secret``
+- 🤨 ``bm:思考、挑眉、怀疑、质疑、真的吗、skeptical、doubt``
+- 😐 ``bm:思考、面无表情、中性、冷静、一般、neutral、meh``
+- 😑 ``bm:思考、无语、懒得说、平脸、麻了、expressionless、speechless``
+- 😶 ``bm:思考、沉默、无话可说、空白、哑口无言、silent、mute``
+- 🫥 ``bm:思考、虚线脸、消失、透明、溜了、存在感低、dotted、invisible``
+- 😶‍🌫️ ``bm:思考、云里雾里、迷茫、看不清、蒙圈、unclear、fog``
+- 😒 ``bm:思考、不爽、嫌弃、斜眼、切、unamused、annoyed``
+- 🙄 ``bm:思考、翻白眼、无语、服了、懒得理、eyeroll、whatever``
+- 😬 ``bm:思考、尴尬、咬牙、紧张、露齿尴尬、grimace、awkward``
+- 😮‍💨 ``bm:思考、叹气、松口气、累了、无奈、sigh、relieved``
+- 🤥 ``bm:思考、说谎、匹诺曹、长鼻子、骗人、lie、pinocchio``
+- 🫤 ``bm:思考、斜嘴、无奈、一般般、凑合、怀疑、meh、unsure``
+- 🙂‍↔️ ``bm:思考、摇头、否定、不要、不同意、shake head、no``
+- 🙂‍↕️ ``bm:思考、点头、同意、收到、对对对、nod、yes``
+- 😔 ``bm:难过、低落、沮丧、失落、叹气、sad、pensive``
+- 😕 ``bm:难过、困惑、为难、迷糊、confused、puzzled``
+- 😟 ``bm:难过、担忧、担心、不安、焦虑、worried、anxious``
+- 🙁 ``bm:难过、小难过、撇嘴、不开心、frown、sad``
+- ☹️ ``bm:难过、沮丧、委屈、不高兴、frown、unhappy``
+- 😮 ``bm:惊讶、吃惊、张嘴、哇、意外、surprised、wow``
+- 😯 ``bm:惊讶、沉默惊讶、惊呆、哦、hushed、surprised``
+- 😲 ``bm:惊讶、震惊、呆住、不敢相信、astonished、shocked``
+- 😳 ``bm:惊讶、脸红、尴尬震惊、害羞、社死、flushed、embarrassed``
+- 🥺 ``bm:难过、委屈、求求、可怜、眼巴巴、拜托、pleading、puppy eyes``
+- 😦 ``bm:惊讶、担心张嘴、发愣、吓一跳、frown、open mouth``
+- 😧 ``bm:难过、痛苦惊讶、揪心、难受、anguished``
+- 😨 ``bm:难过、害怕、恐惧、吓人、完了、fear、scared``
+- 😰 ``bm:难过、冷汗、紧张、焦急、慌了、anxious、sweat``
+- 😥 ``bm:难过、失望流汗、可惜、算了、sad、disappointed``
+- 😢 ``bm:难过、哭、流泪、伤心、难受、cry、sad``
+- 😭 ``bm:难过、大哭、破防、崩溃、泪奔、呜呜、sob、cry``
+- 😱 ``bm:惊讶、惊恐、尖叫、吓死、救命、scream、omg``
+- 😖 ``bm:难过、纠结、难受、痛苦、confounded``
+- 😣 ``bm:难过、忍耐、咬牙坚持、难熬、persevere``
+- 😞 ``bm:难过、失望、沮丧、唉、disappointed``
+- 😓 ``bm:难过、冷汗、尴尬压力、汗颜、sweat、awkward``
+- 🤯 ``bm:惊讶、爆炸头、脑洞大开、震撼、炸裂、mind blown``
+- 🫨 ``bm:惊讶、震动脸、抖动、惊呆、懵了、shaking、shocked``
+- 😪 ``bm:疲惫、困、打瞌睡、流鼻涕、累、sleepy、tired``
+- 🤤 ``bm:疲惫、流口水、馋、想要、犯花痴、drool``
+- 😴 ``bm:疲惫、睡觉、晚安、睡着、休息、sleep、zzz``
+- 🥱 ``bm:疲惫、打哈欠、好困、无聊、困了、yawn、boring``
+- 😩 ``bm:疲惫、好累、厌倦、崩溃、不想干了、weary、tired``
+- 😫 ``bm:疲惫、累死、抓狂、撑不住、tired、exhausted``
+- 😵 ``bm:疲惫、晕倒、头晕、看晕了、阵亡、dizzy、ko``
+- 😵‍💫 ``bm:疲惫、眩晕、混乱、转圈、迷糊、dizzy、spiral``
+- 🥴 ``bm:疲惫、喝醉、晕乎乎、迷糊、微醺、woozy、drunk``
+- 😷 ``bm:生病、口罩、戴口罩、感冒、防护、mask、sick``
+- 🤒 ``bm:生病、发烧、体温计、生病了、难受、fever、sick``
+- 🤕 ``bm:生病、受伤、绷带、挂彩、痛、hurt、injured``
+- 🤢 ``bm:生病、恶心、想吐、绿脸、不适、nauseated、sick``
+- 🤮 ``bm:生病、呕吐、吐了、太恶心、vomit、puke``
+- 🤧 ``bm:生病、打喷嚏、感冒、纸巾、阿嚏、sneeze、cold``
+- 🥵 ``bm:生病、热、太热了、上火、中暑、汗、hot、heat``
+- 🥶 ``bm:生病、冷、冻死、冰冷、寒颤、cold、freezing``
+- 😤 ``bm:生气、哼、不服、气呼呼、骄傲、加油、triumph、huff``
+- 😡 ``bm:生气、愤怒、火大、红温、气死、angry、rage``
+- 😠 ``bm:生气、不满、烦躁、不高兴、angry、mad``
+- 🤬 ``bm:生气、爆粗、骂人、脏话、抓狂、cursing、swear``
+- 😈 ``bm:搞怪、恶魔笑、坏笑、腹黑、捣蛋、devil、evil``
+- 👿 ``bm:生气、生气恶魔、小恶魔、怒火、angry devil``
+- 💀 ``bm:搞怪、骷髅、笑死、完了、死定了、skull、dead``
+- ☠️ ``bm:警示、骷髅头、剧毒、危险、海盗、danger、poison``
+- 💩 ``bm:搞怪、便便、翔、屎、垃圾、吐槽、poop、shit``
+- 🤡 ``bm:搞怪、小丑、竟是我自己、离谱、荒谬、clown``
+- 👹 ``bm:搞怪、鬼面、恶鬼、吓人、ogre、monster``
+- 👺 ``bm:搞怪、天狗、面具、妖怪、goblin``
+- 👻 ``bm:搞怪、幽灵、鬼魂、调皮、万圣节、ghost、boo``
+- 👽 ``bm:搞怪、外星人、奇怪、科幻、alien、et``
+- 👾 ``bm:搞怪、像素怪、游戏机、外星怪、游戏、monster、game``
+- 🤖 ``bm:搞怪、机器人、AI、人工智能、智能体、bot、robot``
+- 😺 ``bm:笑脸、猫笑、开心猫、微笑猫、cat、smile``
+- 😸 ``bm:笑脸、猫露齿笑、开心猫、cat、grin``
+- 😹 ``bm:笑脸、猫笑哭、笑死猫、cat、joy``
+- 😻 ``bm:笑脸、猫爱心眼、喜欢猫、花痴猫、cat、love``
+- 😼 ``bm:搞怪、猫坏笑、得意猫、cat、smirk``
+- 😽 ``bm:笑脸、猫亲亲、飞吻猫、cat、kiss``
+- 🙀 ``bm:惊讶、猫震惊、吓死猫、cat、scream``
+- 😿 ``bm:难过、猫哭、委屈猫、cat、cry``
+- 😾 ``bm:生气、猫生气、不爽猫、cat、pout``
+- 💢 ``bm:情绪、生气符号、青筋、火大、怒、anger、comic``
+- 💥 ``bm:情绪、爆炸、碰撞、冲击、爆、boom、collision``
+- 💫 ``bm:情绪、眩晕星、星星、晕、闪耀、dizzy、sparkle``
+- 💦 ``bm:情绪、汗滴、喷汗、水花、慌张、sweat、splash``
+- 💨 ``bm:情绪、烟尘、溜了、跑路、飞快、气、dash、fast``
+- 🕳️ ``bm:情绪、黑洞、坑、盲区、钻地缝、hole``
+- 💤 ``bm:情绪、睡觉符号、ZZZ、困、打盹、睡着了、sleep``
+- 💬 ``bm:情绪、对话气泡、消息、评论、说话、聊天、chat、comment``
+- 👁️‍🗨️ ``bm:情绪、目击气泡、观察、见证、言论、witness``
+- 🗨️ ``bm:情绪、左气泡、发言、聊天、speech、bubble``
+- 🗯️ ``bm:情绪、愤怒气泡、呐喊、吐槽、anger bubble``
+- 💭 ``bm:情绪、思考气泡、想法、内心戏、念头、thought``
+- ♨️ ``bm:情绪、温泉、热气、泡汤、舒服、hotspring``
+- ❤️ ``bm:爱心、红心、爱、喜欢、真爱、比心、heart、love、red``
+- 🩷 ``bm:爱心、粉心、粉色爱心、少女心、温柔、pink、heart``
+- 🧡 ``bm:爱心、橙心、温暖、元气、支持、orange、heart``
+- 💛 ``bm:爱心、黄心、友好、阳光、明亮、yellow、heart``
+- 💚 ``bm:爱心、绿心、健康、清新、支持、green、heart``
+- 🩵 ``bm:爱心、浅蓝心、冰蓝心、清爽、治愈、light blue、heart``
+- 💙 ``bm:爱心、蓝心、信任、冷静、理智、blue、heart``
+- 💜 ``bm:爱心、紫心、浪漫、神秘、喜欢、purple、heart``
+- 🖤 ``bm:爱心、黑心、酷、暗黑、高冷、black、heart``
+- 🩶 ``bm:爱心、灰心、高级灰、冷静、低调、grey、heart``
+- 🤍 ``bm:爱心、白心、纯净、干净、温柔、white、heart``
+- 🤎 ``bm:爱心、棕心、大地色、稳重、咖啡、brown、heart``
+- 💔 ``bm:爱心、心碎、难过、伤心、失恋、扎心、broken heart``
+- ❤️‍🔥 ``bm:爱心、燃烧的心、热爱、激情、超爱、heart fire、passion``
+- ❤️‍🩹 ``bm:爱心、修复的心、治愈、疗愈、恢复、安慰、mending heart``
+- ❣️ ``bm:爱心、感叹心、强烈喜欢、心动、heart exclamation``
+- 💕 ``bm:爱心、双心、甜蜜、喜欢、互动、two hearts``
+- 💞 ``bm:爱心、旋转心、心动、爱意、revolving hearts``
+- 💓 ``bm:爱心、心跳、扑通、激动、heartbeat``
+- 💗 ``bm:爱心、增长爱心、心动、越来越爱、growing heart``
+- 💖 ``bm:爱心、闪亮爱心、可爱、梦幻、sparkling heart``
+- 💘 ``bm:爱心、丘比特心、一见钟情、箭穿心、cupid、heart``
+- 💝 ``bm:爱心、礼物心、心意、赠送、gift heart``
+- 💟 ``bm:爱心、方框心、心形装饰、喜欢、heart decoration``
+- 👍 ``bm:手势、赞、点赞、同意、支持、好、棒、ok、like、thumbs up``
+- 👎 ``bm:手势、踩、反对、差评、不行、倒赞、dislike、thumbs down``
+- 👌 ``bm:手势、OK手势、可以、没问题、完美、ok、okay``
+- 🤌 ``bm:手势、捏手、精准、意大利手势、细节、pinched``
+- 🤏 ``bm:手势、一点点、少量、微小、差一点、pinch、tiny``
+- ✌️ ``bm:手势、剪刀手、胜利、耶、peace、victory``
+- 🤞 ``bm:手势、祈愿、好运、保佑、加油、fingers crossed、luck``
+- 🫰 ``bm:手势、手指比心、比心、爱、打钱、finger heart、snap``
+- 🤟 ``bm:手势、爱你手势、我爱你、摇滚、love you``
+- 🤘 ``bm:手势、摇滚手势、摇滚、酷、rock、metal``
+- 🤙 ``bm:手势、打电话、联系我、666、call me、shaka``
+- 👋 ``bm:手势、挥手、你好、再见、打招呼、哈喽、wave、hello、bye``
+- 🤚 ``bm:手势、立掌、举手、停、打住、raised hand、stop``
+- 🖐️ ``bm:手势、五指张开、击掌、停、五、hand、five``
+- ✋ ``bm:手势、举手、停止、别动、暂停、stop、hand``
+- 🖖 ``bm:手势、瓦肯手势、生生不息、致敬、vulcan、spock``
+- 🫱 ``bm:手势、右手、向右伸手、请、hand right``
+- 🫲 ``bm:手势、左手、向左伸手、递出、hand left``
+- 🫳 ``bm:手势、掌心向下、压一压、放下、hand down``
+- 🫴 ``bm:手势、掌心向上、接住、给、托举、hand up``
+- 🫷 ``bm:手势、向左推、拒绝、挡住、push left``
+- 🫸 ``bm:手势、向右推、拒绝、击掌、push right``
+- 👈 ``bm:手势、左指、向左指、看左边、point left、back``
+- 👉 ``bm:手势、右指、向右指、看这里、point right、next``
+- 👆 ``bm:手势、上指、向上指、看上面、point up``
+- 👇 ``bm:手势、下指、向下指、看下面、往下看、point down``
+- ☝️ ``bm:手势、竖食指、第一、补充一句、注意、one、point``
+- 🫵 ``bm:手势、指向你、就是你、你、point you``
+- 🖕 ``bm:手势、中指、粗鲁、生气、middle finger``
+- ✊ ``bm:手势、握拳、加油、冲、坚持、fist、power``
+- 👊 ``bm:手势、出拳、碰拳、打招呼、punch、bump``
+- 🤛 ``bm:手势、左拳、碰拳、加油、fist left``
+- 🤜 ``bm:手势、右拳、碰拳、加油、fist right``
+- 👏 ``bm:手势、鼓掌、掌声、太棒了、好评、clap、applause``
+- 🙌 ``bm:手势、举双手、庆祝、万岁、太好了、hooray、hands``
+- 🫶 ``bm:手势、双手比心、比心、爱你、支持、heart hands``
+- 👐 ``bm:手势、摊开双手、欢迎、拥抱、open hands``
+- 🤲 ``bm:手势、捧手、接住、祈求、palms up``
+- 🤝 ``bm:手势、握手、合作、成交、达成一致、handshake、agree``
+- 🙏 ``bm:手势、合十、谢谢、拜托、感谢、祈祷、辛苦了、thanks、please``
+- ✍️ ``bm:手势、写字、记录、签名、笔记、撰写、write``
+- 💅 ``bm:手势、涂指甲、优雅、无所谓、精致、nail、sassy``
+- 🤳 ``bm:手势、自拍、拍照、举手机、selfie``
+- 💪 ``bm:手势、肌肉、加油、力量、冲鸭、强壮、strong、muscle``
+- 🦾 ``bm:手势、机械臂、科技、增强、赛博、robot arm``
+- 🦿 ``bm:手势、机械腿、义肢、科技、robot leg``
+- 🦵 ``bm:身体、腿、踢、走路、leg``
+- 🦶 ``bm:身体、脚、踩、脚丫、foot``
+- 👂 ``bm:身体、耳朵、听、倾听、收到、ear、listen``
+- 🧏 ``bm:身体、聋人、听不见、手语、无障碍、deaf``
+- 🦻 ``bm:身体、助听器、倾听、无障碍、hearing aid``
+- 👃 ``bm:身体、鼻子、闻、嗅觉、nose``
+- 🧠 ``bm:身体、大脑、思考、脑子、认知、聪明、brain、think``
+- 🫀 ``bm:身体、心脏、心、生命、heart、organ``
+- 🫁 ``bm:身体、肺、呼吸、深呼吸、lungs``
+- 🦷 ``bm:身体、牙齿、牙医、牙疼、tooth``
+- 🦴 ``bm:身体、骨头、骨骼、核心、bone``
+- 👀 ``bm:身体、双眼、观察、看看、吃瓜、围观、注意、eyes、look``
+- 👁️ ``bm:身体、眼睛、注视、看到、视野、eye``
+- 👅 ``bm:身体、舌头、味道、调皮、tongue``
+- 👄 ``bm:身体、嘴唇、说话、亲、口红、lips、mouth``
+- 🫦 ``bm:身体、咬唇、紧张、心动、biting lip``
+- 🤦 ``bm:人物、捂脸、无语、社死、尴尬、崩溃、服了、facepalm``
+- 🤷 ``bm:人物、摊手、不知道、没办法、随便、耸肩、shrug、idk``
+- 🙋 ``bm:人物、举手、我来、提问、有事、举手发言、raise hand``
+- 🙆 ``bm:人物、OK动作、同意、可以、没问题、ok``
+- 🙅 ``bm:人物、拒绝动作、不行、禁止、不要、no、stop``
+- 💁 ``bm:人物、托手、服务、顺便一提、提示、tip、info``
+- 🙇 ``bm:人物、鞠躬、道歉、拜托、感谢、对不起、bow、sorry``
+- 🤦‍♂️ ``bm:人物、男捂脸、无语、社死、facepalm``
+- 🤦‍♀️ ``bm:人物、女捂脸、无语、社死、facepalm``
+- 🤷‍♂️ ``bm:人物、男摊手、不知道、耸肩、shrug``
+- 🤷‍♀️ ``bm:人物、女摊手、不知道、耸肩、shrug``
+- 🗣️ ``bm:人物、说话人、发言、演讲、口播、speak、talk``
+- 👤 ``bm:人物、单人剪影、个人、用户、账号、user、profile``
+- 👥 ``bm:人物、多人剪影、团队、群体、用户组、team、users``
+- 🫂 ``bm:人物、拥抱、安慰、陪伴、抱抱、支持、hug``
+- 👣 ``bm:动作、脚印、足迹、路径、轨迹、footprints、trace``
+- 👶 ``bm:人物、婴儿、宝宝、新生儿、可爱、baby``
+- 🧒 ``bm:人物、儿童、小孩、小朋友、child、kid``
+- 👦 ``bm:人物、男孩、小男孩、男生、boy``
+- 👧 ``bm:人物、女孩、小女孩、女生、girl``
+- 🧑 ``bm:人物、成年人、人、普通人、person``
+- 👨 ``bm:人物、男人、男士、男生、man``
+- 👩 ``bm:人物、女人、女士、女生、woman``
+- 🧔 ``bm:人物、胡子男、大叔、胡须、beard``
+- 👴 ``bm:人物、老爷爷、老人、长辈、old man``
+- 👵 ``bm:人物、老奶奶、老人、长辈、old woman``
+- 👪 ``bm:人物、家庭、一家人、亲子、family``
+- 🧑‍🤝‍🧑 ``bm:人物、牵手、伙伴、朋友、同行、friends``
+- 🧑‍💻 ``bm:人物、程序员、开发、写代码、码农、编程、coder、developer``
+- 👨‍💻 ``bm:人物、男程序员、开发、码农、写代码、developer``
+- 👩‍💻 ``bm:人物、女程序员、开发、码农、写代码、developer``
+- 🧑‍💼 ``bm:人物、职场人、白领、上班族、商务、office、worker``
+- 🧑‍🏫 ``bm:人物、老师、教师、讲师、教学、teacher``
+- 🧑‍🎓 ``bm:人物、学生、毕业生、学习、学霸、student``
+- 🧑‍🔬 ``bm:人物、科学家、研究员、实验、scientist``
+- 🧑‍🎨 ``bm:人物、艺术家、设计师、画画、创作、artist、designer``
+- 🧑‍🚀 ``bm:人物、宇航员、航天员、太空、探索、astronaut、space``
+- 🧑‍⚖️ ``bm:人物、法官、裁判、公正、法律、judge``
+- 🧑‍🚒 ``bm:人物、消防员、救火、抢险、firefighter``
+- 🧑‍⚕️ ``bm:人物、医生、医护、护士、健康、doctor``
+- 👩‍⚕️ ``bm:人物、女医生、护士、医护、doctor、nurse``
+- 🧑‍🍳 ``bm:人物、厨师、大厨、做饭、美食、chef、cook``
+- 🧑‍🌾 ``bm:人物、农夫、种地、农业、farmer``
+- 🧑‍🔧 ``bm:人物、维修工、技师、修车、运维、mechanic``
+- 🧑‍🏭 ``bm:人物、工人、制造、工厂、worker``
+- 🧑‍🎤 ``bm:人物、歌手、明星、主唱、唱歌、singer``
+- 👮 ``bm:人物、警察、警官、安保、police、cop``
+- 👷 ``bm:人物、建筑工人、施工、工程、安全帽、worker``
+- 💂 ``bm:人物、卫兵、守卫、保安、guard``
+- 🕵️ ``bm:人物、侦探、调查、排查、破案、detective``
+- 🥷 ``bm:人物、忍者、潜行、高手、秘密、ninja``
+- 🤴 ``bm:人物、王子、皇室、贵族、prince``
+- 👸 ``bm:人物、公主、小公主、女王、princess``
+- 🎅 ``bm:人物、圣诞老人、圣诞节、礼物、santa``
+- 🤶 ``bm:人物、圣诞奶奶、圣诞节、圣诞老婆婆、mrs claus``
+- 👼 ``bm:人物、小天使、天使、宝宝天使、angel``
+- 🧙 ``bm:人物、魔法师、法师、巫师、wizard、mage``
+- 🧚 ``bm:人物、小精灵、仙女、童话、fairy``
+- 🧛 ``bm:人物、吸血鬼、万圣节、暗黑、vampire``
+- 🧜 ``bm:人物、美人鱼、人鱼、童话、mermaid``
+- 🧝 ``bm:人物、精灵、奇幻、尖耳朵、elf``
+- 🧞 ``bm:人物、灯神、许愿、精灵、genie``
+- 🧟 ``bm:人物、僵尸、丧尸、加班、熬夜、zombie``
+- 🦸 ``bm:人物、超级英雄、英雄、拯救、hero``
+- 🦹 ``bm:人物、反派、大反派、坏蛋、villain``
+- 🧍 ``bm:动作、站立、站着、发呆、人、stand``
+- 🧎 ``bm:动作、跪下、求饶、跪、kneel``
+- 🚶 ``bm:动作、走路、散步、步行、散心、walk``
+- 🏃 ``bm:动作、跑步、快跑、赶时间、冲、run``
+- 💃 ``bm:动作、跳舞、女生跳舞、开心、庆祝、dance``
+- 🕺 ``bm:动作、男跳舞、跳舞、蹦迪、开心、dance``
+- 🧘 ``bm:动作、冥想、打坐、冷静、放松、瑜伽、meditation``
+- 🛌 ``bm:动作、躺平、睡觉、卧床、休息、bed、sleep``
+- 🛀 ``bm:动作、泡澡、洗澡、放松、bath``
+- 🧗 ``bm:动作、攀岩、爬山、挑战、坚持、climb``
+- 🚴 ``bm:动作、骑车、骑行、自行车、通勤、bike、cycling``
+- 🏊 ``bm:动作、游泳、泳池、健身、swim``
+- 🏋️ ``bm:动作、举重、健身、撸铁、力量、gym、lift``
+- 🤼 ``bm:动作、摔跤、对抗、搏斗、wrestle``
+- 🤸 ``bm:动作、翻跟头、体操、灵活、杂技、cartwheel``
+- ⛹️ ``bm:动作、运球、打篮球、运动、basketball``
+- 🤺 ``bm:动作、击剑、对决、交锋、fencing``
+- 🤾 ``bm:动作、手球、抛球、运动、handball``
+- 🏌️ ``bm:动作、打高尔夫、高尔夫、挥杆、golf``
+- 🏇 ``bm:动作、赛马、骑马、冲刺、horse``
+- 🏄 ``bm:动作、冲浪、网上冲浪、海浪、surf``
+- 🤽 ``bm:动作、水球、水上运动、游泳球、water polo``
+- 🚣 ``bm:动作、划船、划水、摸鱼、row``
+- ⛷️ ``bm:动作、滑雪、双板、冬天、ski``
+- 🏂 ``bm:动作、单板滑雪、滑雪、酷、snowboard``
+- 💼 ``bm:办公、公文包、工作、上班、职场、商务、briefcase、work``
+- 📁 ``bm:办公、文件夹、目录、项目目录、归档、folder、dir``
+- 📂 ``bm:办公、打开文件夹、展开目录、文件夹、open folder``
+- 🗂️ ``bm:办公、索引卡片、分类、整理、文件分类、archive、index``
+- 🗃️ ``bm:办公、卡片盒、数据库、资料柜、存档、archive box``
+- 🗄️ ``bm:办公、文件柜、资料库、归档柜、cabinet、storage``
+- 🗑️ ``bm:办公、垃圾桶、废纸篓、删除、清理、trash、delete``
+- 📋 ``bm:办公、剪贴板、清单、待办、任务列表、检查单、clipboard、todo``
+- 📅 ``bm:办公、日历、日期、计划、日程、calendar、date``
+- 📆 ``bm:办公、撕页日历、今天、每日、日程、calendar、day``
+- 🗓️ ``bm:办公、台历、日程表、排期、时间表、schedule``
+- 🗒️ ``bm:办公、螺旋记事本、备忘录、便签、notepad、note``
+- 📇 ``bm:办公、名片夹、联系人、通讯录、索引、card index``
+- 📈 ``bm:办公、上升图表、上涨、增长、趋势、走强、chart、up``
+- 📉 ``bm:办公、下降图表、下跌、回撤、减少、走弱、chart、down``
+- 📊 ``bm:办公、柱状图、数据、统计、报表、复盘、chart、data``
+- 📎 ``bm:办公、回形针、附件、关联、连接、paperclip、attach``
+- 🖇️ ``bm:办公、双回形针、多个附件、串联、关联、clips``
+- 🧷 ``bm:办公、安全别针、固定、附件、别针、safety pin``
+- 📏 ``bm:办公、直尺、测量、规范、长度、ruler``
+- 📐 ``bm:办公、三角尺、几何、测量、设计、ruler、triangle``
+- ✂️ ``bm:办公、剪刀、剪切、裁剪、删减、scissors、cut``
+- ✏️ ``bm:文档、铅笔、编辑、修改、草稿、写、pencil、edit``
+- 🖊️ ``bm:文档、圆珠笔、签字笔、写、签名、pen``
+- 🖋️ ``bm:文档、钢笔、签字、正式书写、fountain pen``
+- ✒️ ``bm:文档、黑钢笔尖、写作、签署、nib``
+- 🖌️ ``bm:文档、画笔、绘图、美化、brush``
+- 🖍️ ``bm:文档、蜡笔、标记、重点涂色、crayon``
+- 📝 ``bm:文档、备忘录、记笔记、写作、记录、日志、note、write``
+- 📄 ``bm:文档、单页文档、文件、页面、纸张、doc、page``
+- 📃 ``bm:文档、卷曲文档、纸张、单据、说明书、paper``
+- 📑 ``bm:文档、标签页、分页、书签页、资料、tabs``
+- 📜 ``bm:文档、卷轴、协议、规则、历史文献、scroll``
+- 📔 ``bm:文档、封面笔记本、手账、日志本、notebook``
+- 📓 ``bm:文档、黑皮笔记本、笔记本、记录本、notebook``
+- 📒 ``bm:文档、黄皮笔记本、账本、日志、ledger、notebook``
+- 📕 ``bm:文档、红皮书、书、教材、book、red``
+- 📗 ``bm:文档、绿皮书、书、手册、book、green``
+- 📘 ``bm:文档、蓝皮书、书、指南、book、blue``
+- 📙 ``bm:文档、橙皮书、书、教程、book、orange``
+- 📖 ``bm:文档、打开的书、阅读、说明书、读文档、read、book``
+- 📚 ``bm:文档、一摞书、知识库、资料、学习、书籍、books、study``
+- 🎓 ``bm:办公、毕业帽、毕业、学位、学习、校园、graduation``
+- 📰 ``bm:文档、报纸、新闻、资讯、公告、news``
+- 🗞️ ``bm:文档、卷起来的报纸、早报、快讯、newspaper``
+- ✉️ ``bm:办公、信封、邮件、私信、邀请函、letter、mail``
+- 📧 ``bm:办公、电子邮件、邮箱、发邮件、email、mail``
+- 📨 ``bm:办公、来信、收到邮件、飞信、incoming mail``
+- 📩 ``bm:办公、带箭头信封、收邮件、下载邮件、inbox``
+- 📤 ``bm:办公、发件箱、上传、发出、发送、outbox、upload``
+- 📥 ``bm:办公、收件箱、下载、接收、输入、inbox、download``
+- 📦 ``bm:办公、包裹、快递、打包、发布包、package、box``
+- 📫 ``bm:办公、有信邮箱、新邮件、待查收、mailbox``
+- 📪 ``bm:办公、无信邮箱、空邮箱、无新消息、mailbox empty``
+- 📬 ``bm:办公、开门有信邮箱、收到信件、新邮件、mailbox``
+- 📭 ``bm:办公、开门空邮箱、已清空、空邮箱、mailbox``
+- 📮 ``bm:办公、邮筒、投递、寄信、postbox``
+- 🗳️ ``bm:办公、投票箱、投票、表决、决策、vote``
+- 📣 ``bm:办公、扩音器、公告、喊话、宣发、megaphone、announce``
+- 📢 ``bm:办公、大喇叭、广播、通知、提醒、broadcast、notice``
+- 🔔 ``bm:办公、铃铛、提醒、通知、消息提示、bell、notify``
+- 🔕 ``bm:办公、静音铃铛、免打扰、关闭提醒、mute、silent``
+- 🛎️ ``bm:办公、服务铃、呼叫、提醒、bell、service``
+- 💻 ``bm:数码、笔记本电脑、电脑、写代码、办公、laptop、pc``
+- 🖥️ ``bm:数码、台式电脑、显示器、屏幕、桌面、desktop、screen``
+- ⌨️ ``bm:数码、键盘、打字、输入、快捷键、keyboard``
+- 🖱️ ``bm:数码、鼠标、点击、光标、mouse``
+- 🖲️ ``bm:数码、轨迹球、滚球鼠标、输入设备、trackball``
+- 🖨️ ``bm:数码、打印机、打印、输出、printer、print``
+- 📱 ``bm:数码、手机、智能手机、移动端、电话、phone、mobile``
+- 📲 ``bm:数码、带箭头手机、来电、推送、发消息、mobile、call``
+- ☎️ ``bm:数码、座机、电话、客服电话、联系、telephone、call``
+- 📞 ``bm:数码、话筒、打电话、通话、联系、phone、receiver``
+- 📟 ``bm:数码、传呼机、BP机、呼叫、pager``
+- 📠 ``bm:数码、传真机、传真、办公设备、fax``
+- 💾 ``bm:开发、软盘、保存、存档、备份、save、floppy``
+- 💿 ``bm:开发、光盘、磁盘、镜像、安装盘、disc、cd``
+- 📀 ``bm:开发、DVD光盘、光盘、视频盘、dvd``
+- 💽 ``bm:开发、迷你光盘、存储、数据盘、minidisc``
+- 🔋 ``bm:数码、电池、满电、续航、电量、energy、battery``
+- 🪫 ``bm:数码、低电量、没电了、红电、快没电、low battery``
+- 🔌 ``bm:数码、插头、电源、接入、插件、plug、plugin``
+- 📷 ``bm:数码、相机、拍照、摄影、记录、camera、photo``
+- 📸 ``bm:数码、闪光灯相机、抓拍、截图、拍照、snapshot、camera``
+- 📹 ``bm:数码、摄像机、录像、视频、video、camcorder``
+- 🎥 ``bm:数码、电影摄影机、拍视频、影视、movie、camera``
+- 📽️ ``bm:数码、放映机、演示、投屏、投影、projector``
+- 🎞️ ``bm:数码、胶片、视频帧、剪辑、film``
+- 📺 ``bm:数码、电视、直播、追剧、大屏、tv、television``
+- 📻 ``bm:数码、收音机、广播、电台、播客、radio、podcast``
+- 🎙️ ``bm:数码、录音麦、播客、配音、录音、microphone、podcast``
+- 🎚️ ``bm:数码、调音滑块、调节、参数、音量、slider``
+- 🎛️ ``bm:数码、控制旋钮、控制台、调试、面板、knobs、control``
+- 📼 ``bm:数码、录像带、复古、录影、vhs、tape``
+- 🛰️ ``bm:开发、卫星、远程、定位、通讯、satellite``
+- 📡 ``bm:开发、卫星天线、信号、广播、接收、antenna、signal``
+- 🔍 ``bm:开发、左放大镜、搜索、查找、检索、排查、search、find``
+- 🔎 ``bm:开发、右放大镜、查看、检查、审查、放大、inspect、search``
+- 🧩 ``bm:开发、拼图、模块、插件、组件、结构、module、plugin``
+- 🧱 ``bm:开发、砖块、基础、底座、构建块、基石、brick、block``
+- 🔗 ``bm:开发、链接、外链、关联、引用、网址、link、url``
+- ⛓️ ``bm:开发、链条、依赖、绑定、约束、区块链、chain``
+- 🪢 ``bm:开发、绳结、复杂关系、打结、纠缠、knot``
+- ⚙️ ``bm:开发、齿轮、设置、配置、参数、系统、settings、config``
+- 🛠️ ``bm:开发、锤子扳手、修复、维护、工具、改造、fix、tool``
+- 🔧 ``bm:开发、扳手、调试、修理、微调、修bug、wrench、tune``
+- 🪛 ``bm:开发、螺丝刀、拆解、维修、调试、screwdriver``
+- 🧰 ``bm:开发、工具箱、工具集、装备、资源包、toolbox、kit``
+- 🪄 ``bm:开发、魔法棒、魔法、AI增强、自动化、智能、magic、auto``
+- 🧪 ``bm:开发、试管、实验、测试、试验、验证、test、experiment``
+- 🧫 ``bm:开发、培养皿、样本、实验、沙盒、petri``
+- 🧬 ``bm:开发、DNA、基因、底层机制、原理、结构、gene``
+- 🔬 ``bm:开发、显微镜、深入分析、研究、细看、microscope``
+- 🔭 ``bm:开发、望远镜、远景、规划、探索、telescope``
+- 🧮 ``bm:开发、算盘、计算、统计、量化、算账、math、calc``
+- 🔒 ``bm:开发、闭锁、锁定、加密、私有、安全、lock、private``
+- 🔓 ``bm:开发、开锁、解锁、公开、开放、unlock、open``
+- 🔏 ``bm:开发、笔锁、签名加密、隐私保护、版权、lock``
+- 🔐 ``bm:开发、锁和钥匙、安全验证、密钥认证、双锁、security``
+- 🔑 ``bm:开发、钥匙、密钥、权限、关键、token、key``
+- 🗝️ ``bm:开发、老钥匙、核心密码、秘密、key``
+- 🪧 ``bm:开发、木牌、告示牌、标识、标语、placard、sign``
+- 🪪 ``bm:办公、证件、工牌、身份证、会员卡、id card、badge``
+- 💰 ``bm:金融、钱袋、赚钱、资金、收益、发财、利润、money、rich``
+- 🪙 ``bm:金融、硬币、金币、代币、零钱、coin、token``
+- 💵 ``bm:金融、美元、钞票、现金、美金、dollar、cash``
+- 💴 ``bm:金融、日元人民币、纸币、钞票、工资、yen、rmb``
+- 💶 ``bm:金融、欧元、钞票、欧洲货币、euro``
+- 💷 ``bm:金融、英镑、钞票、英国货币、pound``
+- 💸 ``bm:金融、飞钱、花钱、支出、亏损、破费、cost、spend``
+- 💳 ``bm:金融、银行卡、信用卡、支付、刷卡、card、pay``
+- 🧾 ``bm:金融、小票、收据、发票、账单、清单、receipt、bill``
+- 💹 ``bm:金融、上涨走势、行情、汇率、涨势、chart、market``
+- 🛒 ``bm:购物、购物车、买买买、下单、加购、cart、shop``
+- 🛍️ ``bm:购物、购物袋、逛街、血拼、消费、shopping、bag``
+- 💎 ``bm:金融、钻石、宝石、高质量、精品、珍贵、diamond、gem``
+- 👑 ``bm:金融、皇冠、王者、冠军、VIP、第一、crown、king``
+- 💍 ``bm:购物、戒指、钻戒、求婚、结婚、承诺、ring``
+- 🔨 ``bm:工具、锤子、敲打、实锤、打造、hammer``
+- ⚒️ ``bm:工具、双锤、施工、开发建设、建造、build``
+- 🪓 ``bm:工具、斧头、砍、劈、削减、axe``
+- ⛏️ ``bm:工具、镐、挖矿、挖掘、深挖、pick``
+- 🪚 ``bm:工具、锯子、裁剪、切割、木工、saw``
+- 🔩 ``bm:工具、螺丝螺母、零件、连接、紧固、bolt、nut``
+- 🗜️ ``bm:工具、夹钳、压缩、打包、夹紧、clamp、compress``
+- 🪝 ``bm:工具、挂钩、钩子、hook、回调``
+- 🧲 ``bm:工具、磁铁、吸引、吸附、引力、magnet``
+- 🪜 ``bm:工具、梯子、阶梯、晋升、步骤、ladder``
+- ⚖️ ``bm:工具、天平、权衡、公平、法律、平衡、balance、law``
+- 🔦 ``bm:工具、手电筒、照明、排查、光亮、flashlight``
+- 🕯️ ``bm:工具、蜡烛、微光、祈福、浪漫、candle``
+- 🏮 ``bm:家居、红灯笼、灯笼、节日、喜庆、lantern``
+- 🪔 ``bm:家居、油灯、照明、祈福、lamp``
+- 🧯 ``bm:工具、灭火器、救火、紧急处理、消防、extinguisher``
+- 🛢️ ``bm:工具、油桶、石油、能源、资源、oil``
+- 💣 ``bm:工具、炸弹、雷、踩雷、危险、爆炸、bomb``
+- 🧨 ``bm:工具、鞭炮、爆竹、爆炸、过年、firecracker``
+- 🗡️ ``bm:工具、匕首、短剑、武器、锋利、dagger``
+- ⚔️ ``bm:工具、双剑、对战、交锋、PK、战斗、swords、battle``
+- ⚗️ ``bm:工具、蒸馏瓶、化学、实验、炼金、alchemy``
+- 🪤 ``bm:工具、捕鼠夹、陷阱、圈套、坑、trap``
+- 🪦 ``bm:工具、墓碑、结束、纪念、安息、tombstone``
+- ⚰️ ``bm:工具、棺材、完结、死亡、coffin``
+- 🚪 ``bm:家居、门、大门、入口、离开、door、exit``
+- 🛗 ``bm:家居、电梯、升降、上楼、elevator``
+- 🪞 ``bm:家居、镜子、自省、照镜子、反思、mirror``
+- 🪟 ``bm:家居、窗户、窗口、透风、风景、window``
+- 🛏️ ``bm:家居、床、睡觉、休息、住宿、bed``
+- 🛋️ ``bm:家居、沙发、躺平、休息、客厅、sofa、couch``
+- 🪑 ``bm:家居、椅子、座位、搬凳子、吃瓜、chair、seat``
+- 🚽 ``bm:家居、马桶、厕所、上厕所、toilet``
+- 🪠 ``bm:家居、马桶搋子、疏通、解决堵塞、plunger``
+- 🚿 ``bm:家居、淋浴、洗澡、冲澡、shower``
+- 🛁 ``bm:家居、浴缸、泡澡、放松、bathtub``
+- 🪒 ``bm:家居、剃须刀、刮胡子、修整、razor``
+- 🧴 ``bm:家居、乳液瓶、护肤品、洗手液、瓶子、lotion``
+- 🧹 ``bm:家居、扫把、清理、打扫、整理、clean、sweep``
+- 🧺 ``bm:家居、篮子、收纳、洗衣篮、收集、basket``
+- 🧻 ``bm:家居、卷纸、卫生纸、纸巾、paper``
+- 🪣 ``bm:家居、水桶、桶、容器、bucket``
+- 🧼 ``bm:家居、肥皂、香皂、洗手、干净、soap``
+- 🪥 ``bm:家居、牙刷、刷牙、早晚、toothbrush``
+- 🧽 ``bm:家居、海绵、擦洗、清理、吸收、sponge``
+- 👓 ``bm:服饰、眼镜、近视镜、斯文、看清、glasses``
+- 🕶️ ``bm:服饰、墨镜、太阳镜、酷、防晒、sunglasses``
+- 🥽 ``bm:服饰、护目镜、防护、实验、泳镜、goggles``
+- 🎩 ``bm:服饰、礼帽、魔术帽、绅士、top hat``
+- 🧢 ``bm:服饰、鸭舌帽、棒球帽、休闲、cap``
+- 🎒 ``bm:服饰、双肩包、书包、背包、上学、出行、backpack``
+- 👜 ``bm:服饰、手提包、包包、逛街、handbag``
+- 👛 ``bm:服饰、零钱包、钱包、小包、purse``
+- 👟 ``bm:服饰、运动鞋、球鞋、跑步鞋、sneaker``
+- 👠 ``bm:服饰、高跟鞋、优雅、女鞋、heels``
+- ☂️ ``bm:家居、雨伞、打伞、晴雨伞、遮挡、umbrella``
+- 🌂 ``bm:家居、收起的伞、折叠伞、伞、closed umbrella``
+- 💊 ``bm:医疗、药丸、吃药、药、治病、救命药、pill、medicine``
+- 💉 ``bm:医疗、注射器、打针、疫苗、抽血、syringe、vaccine``
+- 🩸 ``bm:医疗、血滴、流血、献血、大姨妈、blood、drop``
+- 🩹 ``bm:医疗、创可贴、包扎、修复、小伤、bandage``
+- 🩺 ``bm:医疗、听诊器、看病、体检、医生、stethoscope``
+- 🩻 ``bm:医疗、X光片、拍片、透视、骨科、xray``
+- ⏰ ``bm:时间、闹钟、提醒、早起、截止、到点、alarm、deadline``
+- ⏱️ ``bm:时间、秒表、计时、耗时、速度、性能、stopwatch、timer``
+- ⏲️ ``bm:时间、定时器、倒计时、做饭计时、timer``
+- 🕰️ ``bm:时间、座钟、复古钟、钟表、clock``
+- ⏳ ``bm:时间、流沙漏、等待、进行中、倒计时、快了、wait、hourglass``
+- ⌛ ``bm:时间、沙漏结束、到期、超时、时间到、done、timeout``
+- 🕛 ``bm:时间、12点、十二点、正午、午夜、12:00、clock``
+- 🕐 ``bm:时间、1点、一点、下午一点、1:00、clock``
+- 🕑 ``bm:时间、2点、两点、2:00、clock``
+- 🕒 ``bm:时间、3点、三点、下午茶、3:00、clock``
+- 🕓 ``bm:时间、4点、四点、4:00、clock``
+- 🕔 ``bm:时间、5点、五点、下班、5:00、clock``
+- 🕕 ``bm:时间、6点、六点、下班、傍晚、6:00、clock``
+- 🕖 ``bm:时间、7点、七点、晚上七点、7:00、clock``
+- 🕗 ``bm:时间、8点、八点、8:00、clock``
+- 🕘 ``bm:时间、9点、九点、上班、9:00、clock``
+- 🕙 ``bm:时间、10点、十点、10:00、clock``
+- 🕚 ``bm:时间、11点、十一点、11:00、clock``
+- ☀️ ``bm:天气、太阳、晴天、阳光、白天、温暖、sun、sunny``
+- 🌞 ``bm:天气、微笑太阳、大太阳、阳光灿烂、早安、sun face``
+- 🌤️ ``bm:天气、晴间多云、少云、好天气、partly sunny``
+- ⛅ ``bm:天气、多云、阴晴、云遮日、cloudy``
+- 🌥️ ``bm:天气、大朵云遮日、多云转阴、阴天、cloudy``
+- ☁️ ``bm:天气、云朵、阴天、云端、云、cloud``
+- 🌦️ ``bm:天气、太阳雨、阵雨、边晴边雨、shower``
+- 🌧️ ``bm:天气、下雨、雨天、下大雨、雨、rain``
+- ⛈️ ``bm:天气、雷阵雨、暴风雨、打雷下雨、storm``
+- 🌩️ ``bm:天气、闪电云、打雷、闪电、雷电、lightning``
+- 🌨️ ``bm:天气、下雪、飘雪、雪天、snow``
+- ❄️ ``bm:天气、雪花、寒冷、冬天、冰冷、下雪、snowflake、cold``
+- ☃️ ``bm:天气、雪人、堆雪人、冬天、下雪、snowman``
+- ⛄ ``bm:天气、无雪雪人、雪人、冬季、snowman``
+- 🌬️ ``bm:天气、吹风、大风、刮风、风、wind``
+- 🌪️ ``bm:天气、龙卷风、风暴、混乱、旋风、tornado``
+- 🌀 ``bm:天气、台风、漩涡、混乱、循环、卡住、cyclone、loop``
+- 🌫️ ``bm:天气、大雾、雾霾、模糊、看不清、fog``
+- 🌈 ``bm:天气、彩虹、美好、雨过天晴、希望、rainbow``
+- ☔ ``bm:天气、雨伞、下雨、带伞、防雨、umbrella、rain``
+- 💧 ``bm:自然、水滴、流汗、眼泪、水、补水、drop、water``
+- 🌊 ``bm:自然、海浪、波浪、大海、浪潮、冲浪、wave、ocean``
+- 🫧 ``bm:自然、泡泡、气泡、肥皂泡、干净、bubbles``
+- 🌍 ``bm:自然、地球欧非、地球、世界、全球、earth、world``
+- 🌎 ``bm:自然、地球美洲、地球、世界、美洲、earth``
+- 🌏 ``bm:自然、地球亚澳、地球、亚洲、中国区域、world、earth``
+- 🌐 ``bm:自然、经纬地球、互联网、全球、网络、web、global``
+- 🪐 ``bm:自然、土星、行星、宇宙、外太空、planet、saturn``
+- 🌙 ``bm:自然、弯月、月亮、夜晚、晚安、月牙、moon、night``
+- 🌕 ``bm:自然、满月、圆月、十五、中秋、full moon``
+- 🌓 ``bm:自然、半月、上弦月、月亮、half moon``
+- 🌑 ``bm:自然、新月、黑月亮、晦日、new moon``
+- 🌝 ``bm:自然、微笑满月、大月亮、滑稽月亮、moon face``
+- 🌚 ``bm:自然、黑月脸、微笑黑月、微妙、腹黑、new moon face``
+- 🌌 ``bm:自然、银河、星空、夜空、宇宙、galaxy、milky way``
+- ☄️ ``bm:自然、彗星、流星、冲击、comet``
+- 🐚 ``bm:自然、海螺、贝壳、大海、沙滩、shell``
+- 🪨 ``bm:自然、石头、岩石、硬核、稳如磐石、rock、stone``
+- 🌱 ``bm:植物、发芽、幼苗、新生、成长、萌芽、seedling、sprout``
+- 🪴 ``bm:植物、盆栽、绿植、桌面植物、养花、potted plant``
+- 🌿 ``bm:植物、草药、绿叶、小草、自然、herb、leaf``
+- ☘️ ``bm:植物、三叶草、幸运草、小草、shamrock``
+- 🍀 ``bm:植物、四叶草、好运、幸运、欧气、clover、lucky``
+- 🌵 ``bm:植物、仙人掌、沙漠、耐旱、多肉、cactus``
+- 🌲 ``bm:植物、常青树、松树、森林、圣诞树原形、pine、tree``
+- 🌳 ``bm:植物、大树、落叶树、森林、绿化、tree``
+- 🌴 ``bm:植物、棕榈树、椰子树、海岛、度假、palm``
+- 🪵 ``bm:植物、木头、原木、木柴、建材、wood、log``
+- 🌾 ``bm:植物、稻穗、丰收、麦子、粮食、grain、wheat``
+- 🍁 ``bm:植物、枫叶、秋天、红叶、落叶、maple、autumn``
+- 🍂 ``bm:植物、落叶、深秋、萧瑟、枯叶、fallen leaf、autumn``
+- 🍃 ``bm:植物、风中绿叶、树叶、清新、飘落、leaf、wind``
+- 🍄 ``bm:植物、红蘑菇、蘑菇、菌子、毒蘑菇、mushroom``
+- 🍄‍🟫 ``bm:植物、棕蘑菇、香菇、菌菇、做菜、mushroom``
+- 💐 ``bm:植物、花束、捧花、祝福、送花、bouquet``
+- 🌷 ``bm:植物、郁金香、花朵、春天、浪漫、tulip、flower``
+- 🌹 ``bm:植物、玫瑰、红玫瑰、爱情、表白、rose、flower``
+- 🥀 ``bm:植物、枯萎玫瑰、凋谢、难过、心碎、wilted``
+- 🌺 ``bm:植物、芙蓉花、扶桑花、热带花、花、hibiscus``
+- 🌸 ``bm:植物、樱花、春暖花开、浪漫、粉花、sakura、cherry blossom``
+- 🌼 ``bm:植物、小白花、开花、小花、花朵、blossom``
+- 🌻 ``bm:植物、向日葵、阳光、正能量、花、sunflower``
+- 🐶 ``bm:动物、狗头、小狗、狗、保命、开玩笑、修勾、dog``
+- 🐕 ``bm:动物、小黄狗、宠物狗、狗狗、遛狗、dog``
+- 🐩 ``bm:动物、贵宾犬、泰迪、卷毛狗、poodle``
+- 🦮 ``bm:动物、导盲犬、工作犬、助盲、guide dog``
+- 🐱 ``bm:动物、猫头、猫咪、小猫、猫猫、喵、cat``
+- 🐈 ``bm:动物、全身猫、猫、小猫、猫步、cat``
+- 🐈‍⬛ ``bm:动物、黑猫、玄猫、猫、神秘、black cat``
+- 🐭 ``bm:动物、老鼠、小老鼠、鼠、鼠年、mouse``
+- 🐁 ``bm:动物、小白鼠、实验鼠、老鼠、mouse``
+- 🐀 ``bm:动物、大老鼠、耗子、鼠、rat``
+- 🐹 ``bm:动物、仓鼠、小仓鼠、可爱、萌宠、hamster``
+- 🐰 ``bm:动物、兔头、小兔子、兔、萌、rabbit、bunny``
+- 🐇 ``bm:动物、兔子、奔跑兔、玉兔、快、rabbit``
+- 🦊 ``bm:动物、狐狸、小狐狸、聪明、狡猾、fox``
+- 🐻 ``bm:动物、熊、小熊、熊熊、bear``
+- 🐼 ``bm:动物、熊猫、国宝、大熊猫、滚滚、panda``
+- 🐻‍❄️ ``bm:动物、北极熊、白熊、极地、polar bear``
+- 🐨 ``bm:动物、考拉、树袋熊、慵懒、澳洲、koala``
+- 🐯 ``bm:动物、老虎头、虎、虎年、霸气、tiger``
+- 🐅 ``bm:动物、老虎、猛虎、森林之王、tiger``
+- 🦁 ``bm:动物、狮子、雄狮、王者、lion``
+- 🐮 ``bm:动物、牛头、奶牛、牛、牛年、cow``
+- 🐄 ``bm:动物、奶牛、牛、产奶、cow``
+- 🐂 ``bm:动物、公牛、牛市、黄牛、倔强、ox、bull``
+- 🐃 ``bm:动物、水牛、大水牛、耕牛、buffalo``
+- 🐷 ``bm:动物、猪头、小猪、猪、猪猪、pig``
+- 🐖 ``bm:动物、小肥猪、猪、猪年、pig``
+- 🐗 ``bm:动物、野猪、冲撞、猪、boar``
+- 🐏 ``bm:动物、绵羊、公羊、羊、ram``
+- 🐑 ``bm:动物、小绵羊、羊、羊毛、温顺、sheep``
+- 🐐 ``bm:动物、山羊、羊、GOAT、最强、y``
+- 🦙 ``bm:动物、羊驼、草泥马、神兽、可爱、llama``
+- 🐪 ``bm:动物、单峰骆驼、骆驼、沙漠、camel``
+- 🐫 ``bm:动物、双峰骆驼、骆驼、丝绸之路、camel``
+- 🦒 ``bm:动物、长颈鹿、高个子、长脖子、giraffe``
+- 🐘 ``bm:动物、大象、象、庞大、记忆力、elephant``
+- 🦛 ``bm:动物、河马、大嘴、胖乎乎、hippo``
+- 🦏 ``bm:动物、犀牛、灰犀牛、独角、rhino``
+- 🦘 ``bm:动物、袋鼠、跳跃、澳洲、kangaroo``
+- 🦌 ``bm:动物、小鹿、梅花鹿、麋鹿、圣诞鹿、deer``
+- 🐴 ``bm:动物、马头、小马、马、马年、horse``
+- 🐎 ``bm:动物、骏马、赛马、奔跑、马上、horse``
+- 🦄 ``bm:动物、独角兽、梦幻、创业独角兽、稀有、unicorn``
+- 🦓 ``bm:动物、斑马、黑白条纹、斑马线、zebra``
+- 🦍 ``bm:动物、大猩猩、金刚、强壮、gorilla``
+- 🦧 ``bm:动物、红毛猩猩、猩猩、灵长类、orangutan``
+- 🐵 ``bm:动物、猴头、猴子、猴、猴年、monkey``
+- 🙈 ``bm:动物、非礼勿视、捂眼猴、不敢看、羞涩、monkey see``
+- 🙉 ``bm:动物、非礼勿听、捂耳猴、不听、装聋、monkey hear``
+- 🙊 ``bm:动物、非礼勿言、捂嘴猴、不说、糟糕、monkey speak``
+- 🦝 ``bm:动物、浣熊、干脆面、小浣熊、raccoon``
+- 🦨 ``bm:动物、臭鼬、臭臭、放屁动物、skunk``
+- 🦡 ``bm:动物、獾、平头哥、蜜獾、badger``
+- 🦦 ``bm:动物、水獭、可爱、抱抱、otter``
+- 🦥 ``bm:动物、树懒、懒散、慢动作、摆烂、sloth``
+- 🐿️ ``bm:动物、松鼠、小松鼠、坚果、squirrel``
+- 🦔 ``bm:动物、刺猬、小刺猬、防备、hedgehog``
+- 🐾 ``bm:动物、爪印、猫爪、狗爪、足迹、萌爪、paw``
+- 🐸 ``bm:动物、青蛙、呱呱、蛙、frog``
+- 🐔 ``bm:动物、公鸡、鸡、鸡年、chicken``
+- 🐓 ``bm:动物、大公鸡、打鸣、早起、rooster``
+- 🐣 ``bm:动物、破壳小鸡、孵蛋、新生、hatch、chick``
+- 🐤 ``bm:动物、小黄鸡、小鸡、呆萌、chick``
+- 🐥 ``bm:动物、正面小鸡、小鸡、可爱、chick``
+- 🐦 ``bm:动物、小鸟、飞鸟、鸟、bird``
+- 🐦‍🔥 ``bm:动物、凤凰、浴火重生、火凤凰、神鸟、phoenix``
+- 🕊️ ``bm:动物、和平鸽、鸽子、放鸽子、和平、dove、peace``
+- 🦅 ``bm:动物、老鹰、雄鹰、鹰派、锐利、eagle``
+- 🦆 ``bm:动物、鸭子、小鸭、冲鸭、duck``
+- 🦢 ``bm:动物、天鹅、白天鹅、优雅、黑天鹅、swan``
+- 🦉 ``bm:动物、猫头鹰、熬夜、夜猫子、智慧、owl``
+- 🦚 ``bm:动物、孔雀、开屏、美丽、peacock``
+- 🦜 ``bm:动物、鹦鹉、学舌、复读机、parrot``
+- 🦩 ``bm:动物、火烈鸟、粉红、优雅、flamingo``
+- 🦃 ``bm:动物、火鸡、感恩节、烤火鸡、turkey``
+- 🐧 ``bm:动物、企鹅、QQ、南极、可爱、penguin``
+- 🦇 ``bm:动物、蝙蝠、暗夜、万圣节、bat``
+- 🐺 ``bm:动物、狼、大灰狼、狼性、wolf``
+- 🐢 ``bm:动物、乌龟、慢、稳健、长寿、turtle``
+- 🐍 ``bm:动物、蛇、Python、蛇年、小蛇、snake``
+- 🦎 ``bm:动物、蜥蜴、壁虎、爬虫、lizard``
+- 🐊 ``bm:动物、鳄鱼、危险、沼泽、crocodile``
+- 🦖 ``bm:动物、霸王龙、恐龙、巨大、trex、dino``
+- 🦕 ``bm:动物、长颈龙、恐龙、远古、dinosaur``
+- 🐉 ``bm:动物、中国龙、神龙、龙年、腾飞、dragon``
+- 🐲 ``bm:动物、龙头、龙、瑞兽、龙年、dragon``
+- 🐳 ``bm:动物、喷水鲸、鲸鱼、Docker、大鲸鱼、whale``
+- 🐋 ``bm:动物、蓝鲸、鲸鱼、深海、whale``
+- 🐬 ``bm:动物、海豚、聪明、海洋、dolphin``
+- 🦭 ``bm:动物、海豹、海狮、可爱、seal``
+- 🐟 ``bm:动物、小鱼、鱼、摸鱼、咸鱼、fish``
+- 🐠 ``bm:动物、热带鱼、观赏鱼、漂亮鱼、tropical fish``
+- 🐡 ``bm:动物、河豚、气鼓鼓、生气鼓脸、blowfish``
+- 🦈 ``bm:动物、鲨鱼、危险、凶猛、shark``
+- 🐙 ``bm:动物、章鱼、八爪鱼、GitHub、多任务、octopus``
+- 🦑 ``bm:动物、鱿鱼、乌贼、鱿鱼须、squid``
+- 🪼 ``bm:动物、水母、海蜇、透明、海洋、jellyfish``
+- 🪸 ``bm:动物、珊瑚、海底、礁石、coral``
+- 🦐 ``bm:动物、大虾、基围虾、虾、shrimp``
+- 🦞 ``bm:动物、龙虾、波士顿龙虾、大餐、lobster``
+- 🦀 ``bm:动物、螃蟹、大闸蟹、横着走、crab``
+- 🐌 ``bm:动物、蜗牛、慢慢来、缓慢、snail``
+- 🦋 ``bm:动物、蝴蝶、蝴蝶效应、美丽、蜕变、butterfly``
+- 🐛 ``bm:动物、毛毛虫、虫子、Bug、漏洞、软件缺陷、caterpillar``
+- 🪲 ``bm:动物、甲虫、硬壳虫、Bug、小虫、beetle``
+- 🐜 ``bm:动物、蚂蚁、勤劳、蚂蚁金服、ant``
+- 🐝 ``bm:动物、蜜蜂、勤劳、打工人、嗡嗡、bee``
+- 🐞 ``bm:动物、瓢虫、七星瓢虫、好运、bug、ladybug``
+- 🦗 ``bm:动物、蟋蟀、蝈蝈、冷场、cricket``
+- 🕷️ ``bm:动物、蜘蛛、爬虫、网、spider``
+- 🕸️ ``bm:动物、蜘蛛网、网络、很久没动、web``
+- 🦂 ``bm:动物、蝎子、毒蝎、天蝎、scorpion``
+- 🦟 ``bm:动物、蚊子、叮人、烦人、夏天、mosquito``
+- 🪰 ``bm:动物、苍蝇、飞虫、烦、fly``
+- 🪱 ``bm:动物、蚯蚓、蠕虫、泥土、worm``
+- 🪽 ``bm:动物、翅膀、天使羽翼、起飞、自由、wing``
+- 🍏 ``bm:水果、青苹果、苹果、清新、脆苹果、green apple``
+- 🍎 ``bm:水果、红苹果、苹果、平安夜、Apple、fruit``
+- 🍐 ``bm:水果、梨子、雪梨、梨、pear``
+- 🍊 ``bm:水果、橘子、橙子、砂糖橘、大吉大利、orange``
+- 🍋 ``bm:水果、柠檬、酸了、柠檬精、我酸了、lemon``
+- 🍋‍🟩 ``bm:水果、青柠、青柠檬、酸爽、lime``
+- 🍌 ``bm:水果、香蕉、大香蕉、水果摊、banana``
+- 🍉 ``bm:水果、西瓜、吃瓜、夏天、吃瓜群众、watermelon``
+- 🍇 ``bm:水果、葡萄、提子、一串葡萄、grapes``
+- 🍓 ``bm:水果、草莓、甜美、草莓季、strawberry``
+- 🫐 ``bm:水果、蓝莓、浆果、护眼、blueberry``
+- 🍈 ``bm:水果、甜瓜、哈密瓜、香瓜、melon``
+- 🍒 ``bm:水果、樱桃、车厘子、双樱桃、cherry``
+- 🍑 ``bm:水果、桃子、水蜜桃、桃花运、peach``
+- 🥭 ``bm:水果、芒果、热带水果、鲜芒、mango``
+- 🍍 ``bm:水果、菠萝、凤梨、旺来、pineapple``
+- 🥥 ``bm:水果、椰子、椰汁、海边、coconut``
+- 🥝 ``bm:水果、猕猴桃、奇异果、维C、kiwi``
+- 🍅 ``bm:蔬菜、番茄、西红柿、番茄工作法、tomato``
+- 🍆 ``bm:蔬菜、茄子、紫色蔬菜、紫茄、eggplant``
+- 🥑 ``bm:蔬菜、牛油果、鳄梨、健康餐、avocado``
+- 🥦 ``bm:蔬菜、西兰花、花椰菜、减脂餐、broccoli``
+- 🥬 ``bm:蔬菜、绿叶菜、青菜、白菜、生菜、leafy green``
+- 🥒 ``bm:蔬菜、黄瓜、青瓜、拍黄瓜、cucumber``
+- 🌶️ ``bm:蔬菜、红辣椒、辣、辛辣、火辣、hot pepper、spicy``
+- 🫑 ``bm:蔬菜、甜椒、彩椒、青椒、bell pepper``
+- 🌽 ``bm:蔬菜、玉米、包谷、苞米、corn``
+- 🥕 ``bm:蔬菜、胡萝卜、红萝卜、激励、carrot``
+- 🫒 ``bm:蔬菜、橄榄、绿橄榄、和平、olive``
+- 🧄 ``bm:蔬菜、大蒜、蒜头、蒜、garlic``
+- 🧅 ``bm:蔬菜、洋葱、剥洋葱、切洋葱感人、onion``
+- 🥔 ``bm:蔬菜、土豆、马铃薯、洋芋、potato``
+- 🍠 ``bm:蔬菜、红薯、烤地瓜、紫薯、sweet potato``
+- 🫛 ``bm:蔬菜、豌豆荚、毛豆、豆角、pea pod``
+- 🫚 ``bm:蔬菜、生姜、姜、调料、ginger``
+- 🥐 ``bm:美食、羊角面包、可颂、早餐、面包、croissant``
+- 🥯 ``bm:美食、贝果、面包圈、早餐、bagel``
+- 🍞 ``bm:美食、吐司、面包、切片面包、bread``
+- 🥖 ``bm:美食、法棍、长面包、法式面包、baguette``
+- 🥨 ``bm:美食、椒盐卷饼、蝴蝶饼、零食、pretzel``
+- 🧀 ``bm:美食、奶酪、芝士、起司、cheese``
+- 🥚 ``bm:美食、鸡蛋、蛋、彩蛋、egg``
+- 🍳 ``bm:美食、煎蛋、荷包蛋、做饭、早餐、cooking、egg``
+- 🧈 ``bm:美食、黄油、奶油块、丝滑、butter``
+- 🥞 ``bm:美食、松饼、煎饼、早餐、pancakes``
+- 🧇 ``bm:美食、华夫饼、格子饼、甜点、waffle``
+- 🥓 ``bm:美食、培根、五花肉、早餐、bacon``
+- 🥩 ``bm:美食、牛排、肉排、吃肉、steak、meat``
+- 🍗 ``bm:美食、鸡腿、炸鸡腿、加鸡腿、辛苦加鸡腿、drumstick、chicken``
+- 🍖 ``bm:美食、带骨肉、大骨肉、吃肉、meat``
+- 🌭 ``bm:美食、热狗、香肠、快餐、hotdog``
+- 🍔 ``bm:美食、汉堡、汉堡包、快餐、burger``
+- 🍟 ``bm:美食、薯条、炸薯条、快餐、fries``
+- 🍕 ``bm:美食、披萨、比萨、加班披萨、pizza``
+- 🥪 ``bm:美食、三明治、夹心面包、早餐、sandwich``
+- 🌮 ``bm:美食、塔可、墨西哥卷饼、玉米饼、taco``
+- 🌯 ``bm:美食、卷饼、墨西哥卷、大卷饼、burrito``
+- 🥙 ``bm:美食、肉夹馍、口袋饼、夹饼、pita``
+- 🧆 ``bm:美食、炸丸子、丸子、肉丸、falafel``
+- 🥗 ``bm:美食、沙拉、减脂餐、蔬菜沙拉、salad``
+- 🥘 ``bm:美食、海鲜饭、炖菜锅、大锅菜、paella``
+- 🫕 ``bm:美食、奶酪锅、小火锅、火锅、fondue``
+- 🍝 ``bm:美食、意面、意大利面、肉酱面、spaghetti``
+- 🍜 ``bm:美食、拉面、面条、泡面、干饭、noodle、ramen``
+- 🍲 ``bm:美食、炖锅、火锅、汤锅、砂锅、hotpot、pot``
+- 🍛 ``bm:美食、咖喱饭、咖喱、盖浇饭、curry``
+- 🍣 ``bm:美食、寿司、日料、刺身、sushi``
+- 🍱 ``bm:美食、便当、盒饭、工作餐、bento``
+- 🥟 ``bm:美食、饺子、水饺、过年吃饺子、dumpling``
+- 🦪 ``bm:美食、生蚝、牡蛎、海鲜、oyster``
+- 🍤 ``bm:美食、天妇罗、炸虾、虾、shrimp``
+- 🍙 ``bm:美食、饭团、三角饭团、便利店、onigiri``
+- 🍚 ``bm:美食、米饭、白米饭、干饭、一碗饭、rice``
+- 🍘 ``bm:美食、米饼、仙贝、脆饼、cracker``
+- 🍥 ``bm:美食、鱼板、鸣门卷、拉面配菜、narutomaki``
+- 🥠 ``bm:美食、幸运饼干、签语饼、脆饼干、cookie``
+- 🥮 ``bm:美食、月饼、中秋节、五仁月饼、mooncake``
+- 🍢 ``bm:美食、关东煮、串串、竹签、oden``
+- 🍡 ``bm:美食、三色团子、糯米团子、甜点、dango``
+- 🥫 ``bm:美食、罐头、番茄罐头、储备粮、canned``
+- 🧂 ``bm:美食、盐罐、撒盐、加盐、咸、salt``
+- 🍧 ``bm:美食、刨冰、冰沙、夏天、shaved ice``
+- 🍨 ``bm:美食、冰淇淋球、雪糕、冰激凌、ice cream``
+- 🍦 ``bm:美食、甜筒、蛋筒冰淇淋、冷饮、ice cream``
+- 🥧 ``bm:美食、派、苹果派、甜点、pie``
+- 🧁 ``bm:美食、纸杯蛋糕、小蛋糕、甜品、cupcake``
+- 🍰 ``bm:美食、切片蛋糕、蛋糕、下午茶、甜点、cake``
+- 🎂 ``bm:美食、生日蛋糕、过生日、生日快乐、birthday、cake``
+- 🍮 ``bm:美食、布丁、焦糖布丁、甜点、pudding``
+- 🍭 ``bm:美食、棒棒糖、糖果、甜、lollipop``
+- 🍬 ``bm:美食、糖果、奶糖、喜糖、candy``
+- 🍫 ``bm:美食、巧克力、黑巧、甜食、chocolate``
+- 🍿 ``bm:美食、爆米花、看电影、吃瓜看戏、popcorn``
+- 🍩 ``bm:美食、甜甜圈、多拿滋、甜点、donut``
+- 🍪 ``bm:美食、曲奇饼干、饼干、小饼干、cookie``
+- 🌰 ``bm:美食、板栗、栗子、糖炒栗子、chestnut``
+- 🥜 ``bm:美食、花生、花生米、下酒菜、peanut``
+- 🍯 ``bm:美食、蜂蜜罐、蜂蜜、甜蜜、honey``
+- 🥛 ``bm:饮品、牛奶、一杯奶、早餐奶、milk``
+- 🍼 ``bm:饮品、奶瓶、宝宝喝奶、喂奶、baby bottle``
+- ☕ ``bm:饮品、热咖啡、咖啡、提神、续命水、早C、coffee``
+- 🫖 ``bm:饮品、茶壶、泡茶、喝茶、teapot``
+- 🍵 ``bm:饮品、热茶、绿茶、抹茶、喝茶、吃瓜喝茶、tea``
+- 🧃 ``bm:饮品、盒装果汁、果汁、饮料、juice``
+- 🥤 ``bm:饮品、吸管杯、可乐、冷饮、汽水、soda、cup``
+- 🧋 ``bm:饮品、珍珠奶茶、奶茶、波霸奶茶、续命奶茶、boba、milk tea``
+- 🧉 ``bm:饮品、马黛茶、草本茶、南美茶、mate``
+- 🍺 ``bm:饮品、啤酒、扎啤、喝一杯、下班小酌、beer``
+- 🍻 ``bm:饮品、干杯、碰杯啤酒、聚会、庆祝、cheers、beer``
+- 🥂 ``bm:饮品、香槟碰杯、干杯、庆功、祝贺、cheers、champagne``
+- 🍷 ``bm:饮品、红酒、葡萄酒、小酌、微醺、wine``
+- 🥃 ``bm:饮品、威士忌、洋酒、烈酒、whisky``
+- 🍸 ``bm:饮品、鸡尾酒、马天尼、酒吧、cocktail``
+- 🍹 ``bm:饮品、热带鸡尾酒、果汁鸡尾酒、度假、drink``
+- 🍾 ``bm:饮品、开香槟、庆祝、半场开香槟、champagne``
+- 🧊 ``bm:饮品、冰块、加冰、冷静、冰镇、ice``
+- 🥢 ``bm:餐具、筷子、吃饭、中餐、chopsticks``
+- 🍽️ ``bm:餐具、刀叉盘子、准备吃饭、正餐、dining``
+- 🍴 ``bm:餐具、刀叉、西餐、吃饭、fork、knife``
+- 🥄 ``bm:餐具、勺子、汤勺、小勺、spoon``
+- 🔪 ``bm:餐具、菜刀、切菜、刀、knife``
+- 🫙 ``bm:餐具、玻璃罐、罐子、储物罐、jar``
+- 🚗 ``bm:交通、汽车、小轿车、开车、自驾、car``
+- 🚕 ``bm:交通、出租车、打车、网约车、taxi``
+- 🚙 ``bm:交通、SUV、越野车、自驾游、家用车、car``
+- 🚌 ``bm:交通、公交车、巴士、大巴、bus``
+- 🚎 ``bm:交通、无轨电车、电车、公交、trolleybus``
+- 🏎️ ``bm:交通、F1赛车、赛车、极速、冲刺、race car``
+- 🚓 ``bm:交通、警车、出警、警察、police car``
+- 🚑 ``bm:交通、救护车、急救、120、医院、ambulance``
+- 🚒 ``bm:交通、消防车、119、救火、紧急救场、fire truck``
+- 🚐 ``bm:交通、面包车、商务车、小巴、van``
+- 🛻 ``bm:交通、皮卡车、货车、卡车、pickup``
+- 🚚 ``bm:交通、厢式货车、快递车、物流、发货、truck``
+- 🚛 ``bm:交通、大卡车、重卡、物流运输、lorry``
+- 🚜 ``bm:交通、拖拉机、农机、种地、tractor``
+- 🦯 ``bm:交通、盲杖、无障碍、导盲杖、cane``
+- 🦽 ``bm:交通、手动轮椅、轮椅、无障碍、wheelchair``
+- 🦼 ``bm:交通、电动轮椅、无障碍、代步车、wheelchair``
+- 🛴 ``bm:交通、滑板车、滑行、代步、scooter``
+- 🚲 ``bm:交通、自行车、单车、骑行、bike``
+- 🛵 ``bm:交通、小电驴、电动车、外卖车、scooter``
+- 🏍️ ``bm:交通、摩托车、机车、骑行、motorcycle``
+- 🛺 ``bm:交通、三轮车、蹦蹦车、突突车、rickshaw``
+- 🚔 ``bm:交通、正面警车、警车、出警、police``
+- 🚍 ``bm:交通、正面公交、公交、巴士、bus``
+- 🚘 ``bm:交通、正面汽车、开车、轿车、car``
+- 🚖 ``bm:交通、正面出租车、打车、的士、taxi``
+- 🚡 ``bm:交通、高空缆车、索道、景区、cable car``
+- 🚠 ``bm:交通、山地缆车、爬山缆车、索道、gondola``
+- 🚟 ``bm:交通、悬挂单轨、空轨、轻轨、railway``
+- 🚃 ``bm:交通、轨道电车、车厢、小火车、railcar``
+- 🚋 ``bm:交通、有轨电车、叮叮车、老电车、tram``
+- 🚞 ``bm:交通、山地小火车、观光火车、小火车、railway``
+- 🚝 ``bm:交通、单轨列车、轻轨、单轨、monorail``
+- 🚄 ``bm:交通、高铁、动车、高速列车、train``
+- 🚅 ``bm:交通、子弹头高铁、新干线、高铁、bullet train``
+- 🚈 ``bm:交通、城轨、轻轨、地铁、light rail``
+- 🚂 ``bm:交通、蒸汽火车、老火车、绿皮车、locomotive``
+- 🚆 ``bm:交通、火车、列车、出差、train``
+- 🚇 ``bm:交通、地铁、通勤、subway、metro``
+- 🚊 ``bm:交通、电车、轻轨电车、有轨车、tram``
+- 🚉 ``bm:交通、火车站、车站、站台、station``
+- ✈️ ``bm:旅行、飞机、坐飞机、出差、飞行模式、plane、flight``
+- 🛫 ``bm:旅行、飞机起飞、出发、起飞、departure``
+- 🛬 ``bm:旅行、飞机降落、到达、落地、arrival``
+- 🛩️ ``bm:旅行、小型飞机、私人飞机、航拍机、plane``
+- 💺 ``bm:旅行、飞机座位、座椅、选座、seat``
+- 🚁 ``bm:旅行、直升机、空降、救援机、helicopter``
+- 🛸 ``bm:旅行、飞碟、UFO、外星飞船、神秘飞船``
+- 🛶 ``bm:旅行、独木舟、划船、泛舟、canoe``
+- ⛵ ``bm:旅行、帆船、扬帆起航、出海、sailboat``
+- 🚤 ``bm:旅行、快艇、冲浪艇、摩托艇、speedboat``
+- 🛥️ ``bm:旅行、游艇、摩托艇、出海、motor boat``
+- 🛳️ ``bm:旅行、邮轮、客轮、海旅、cruise``
+- ⛴️ ``bm:旅行、渡轮、摆渡船、轮渡、ferry``
+- 🚢 ``bm:旅行、大轮船、货轮、船、ship``
+- ⚓ ``bm:旅行、船锚、锚点、停靠、稳住、anchor``
+- 🛟 ``bm:旅行、救生圈、求救、安全保障、lifebuoy``
+- ⛽ ``bm:交通、加油站、加油、油价、gas``
+- 🚧 ``bm:交通、施工路障、施工中、开发进行中、wip、construction``
+- 🚦 ``bm:交通、竖红绿灯、红绿灯、交通信号、traffic light``
+- 🚥 ``bm:交通、横红绿灯、信号灯、红绿灯、traffic``
+- 🚏 ``bm:交通、公交站牌、等车、车站、bus stop``
+- 🧭 ``bm:旅行、指南针、方向、导航、指南、compass``
+- 🗺️ ``bm:旅行、世界地图、地图、路线图、规划、map``
+- 🧳 ``bm:旅行、行李箱、出差、旅游、打包、luggage、trip``
+- 🏠 ``bm:建筑、家、房子、主页、回家、home、house``
+- 🏡 ``bm:建筑、花园房子、别墅、温馨的家、home``
+- 🏚️ ``bm:建筑、老房子、危房、废墟、house``
+- 🏢 ``bm:建筑、办公楼、公司、写字楼、上班、office、building``
+- 🏣 ``bm:建筑、日本邮局、邮局、邮政、post office``
+- 🏤 ``bm:建筑、欧洲邮局、邮局、邮政、post office``
+- 🏥 ``bm:建筑、医院、看病、急诊、hospital``
+- 🏦 ``bm:建筑、银行、存钱、金融、bank``
+- 🏨 ``bm:建筑、酒店、宾馆、住宿、hotel``
+- 🏪 ``bm:建筑、便利店、24小时店、超市、store``
+- 🏫 ``bm:建筑、学校、教学楼、校园、school``
+- 🏬 ``bm:建筑、百货商场、购物中心、逛街、mall``
+- 🏭 ``bm:建筑、工厂、制造业、生产、factory``
+- 🏛️ ``bm:建筑、古典建筑、博物馆、机构、法院、institution``
+- ⛪ ``bm:建筑、教堂、婚礼、教堂建筑、church``
+- 🕌 ``bm:建筑、清真寺、宗教建筑、伊斯兰建筑、mosque``
+- 🛕 ``bm:建筑、印度神庙、寺庙、古庙、temple``
+- ⛩️ ``bm:建筑、鸟居、神社、日本景点、torii``
+- 🏗️ ``bm:建筑、塔吊施工、正在建设、工程、construction``
+- 🗽 ``bm:地标、自由女神像、纽约、美国地标、statue``
+- 🗼 ``bm:地标、东京塔、信号塔、日本地标、tower``
+- 🏰 ``bm:地标、欧洲城堡、城堡、童话、castle``
+- 🏯 ``bm:地标、日式城堡、天守阁、城堡、castle``
+- 🏟️ ``bm:地标、体育场、演唱会场馆、球场、stadium``
+- 🎡 ``bm:地标、摩天轮、游乐园、约会、ferris wheel``
+- 🎢 ``bm:地标、过山车、刺激、大起大落、roller coaster``
+- 🎠 ``bm:地标、旋转木马、游乐场、童趣、carousel``
+- ⛲ ``bm:地标、喷泉、广场、公园、fountain``
+- ⛱️ ``bm:风景、沙滩伞、度假、遮阳伞、beach``
+- 🏖️ ``bm:风景、海滩、度假、沙滩、躺平晒太阳、beach``
+- 🏝️ ``bm:风景、海岛、荒岛、无人岛、island``
+- 🏜️ ``bm:风景、沙漠、荒漠、仙人掌沙漠、desert``
+- 🌋 ``bm:风景、火山、火山爆发、爆发、volcano``
+- ⛰️ ``bm:风景、大山、山峰、爬山、mountain``
+- 🏔️ ``bm:风景、雪山、高峰、登顶、mountain``
+- 🗻 ``bm:风景、富士山、雪山、日本、fuji``
+- 🏕️ ``bm:风景、露营、野营、户外、camping``
+- ⛺ ``bm:风景、帐篷、扎营、露营、tent``
+- 🏙️ ``bm:风景、城市天际线、都市、高楼大厦、city``
+- 🌆 ``bm:风景、城市黄昏、夕阳城市、下班黄昏、sunset、city``
+- 🌇 ``bm:风景、日落、晚霞、夕阳、sunset``
+- 🌃 ``bm:风景、星空城市、夜景、加班夜色、night、city``
+- 🌉 ``bm:风景、夜晚大桥、跨海大桥、夜景、bridge``
+- ⚽ ``bm:运动、足球、踢球、世界杯、soccer、football``
+- 🏀 ``bm:运动、篮球、NBA、打球、basketball``
+- 🏈 ``bm:运动、美式橄榄球、橄榄球、超级碗、football``
+- ⚾ ``bm:运动、棒球、本垒打、棒垒球、baseball``
+- 🥎 ``bm:运动、垒球、棒球同类、球类、softball``
+- 🎾 ``bm:运动、网球、打网球、球类、tennis``
+- 🏐 ``bm:运动、排球、女排、沙滩排球、volleyball``
+- 🏉 ``bm:运动、英式橄榄球、橄榄球、球类、rugby``
+- 🥏 ``bm:运动、飞盘、极限飞盘、户外、frisbee``
+- 🎱 ``bm:运动、台球、黑八、桌球、billiards``
+- 🪀 ``bm:运动、悠悠球、溜溜球、玩具、yoyo``
+- 🏓 ``bm:运动、乒乓球、国球、打乒乓、pingpong``
+- 🏸 ``bm:运动、羽毛球、打羽毛球、球拍、badminton``
+- 🏒 ``bm:运动、冰球、冰上运动、冰上曲棍球、hockey``
+- 🏑 ``bm:运动、曲棍球、草地曲棍球、球棍、hockey``
+- 🥍 ``bm:运动、长曲棍球、球网棍、球类、lacrosse``
+- 🏏 ``bm:运动、板球、木球拍、球类、cricket``
+- 🪃 ``bm:运动、回旋镖、回力标、反噬、boomerang``
+- 🥅 ``bm:运动、球门、进球目标、射门、goal``
+- ⛳ ``bm:运动、高尔夫果岭、高尔夫、一杆进洞、golf``
+- 🪁 ``bm:运动、风筝、放风筝、春天、kite``
+- 🏹 ``bm:运动、弓箭、射箭、命中、目标、archery``
+- 🎣 ``bm:运动、钓鱼、摸鱼、垂钓、空军、fishing``
+- 🤿 ``bm:运动、潜水面罩、潜水、浮潜、diving``
+- 🥊 ``bm:运动、拳击手套、拳击、打一架、boxing``
+- 🥋 ``bm:运动、道服、跆拳道、柔道、武术、martial arts``
+- 🎽 ``bm:运动、运动背心、跑步、马拉松、running``
+- 🛹 ``bm:运动、滑板、街头、酷、skateboard``
+- 🛼 ``bm:运动、旱冰鞋、轮滑、溜冰、roller skate``
+- 🛷 ``bm:运动、雪橇、冰雪、滑雪橇、sled``
+- ⛸️ ``bm:运动、冰刀鞋、滑冰、花滑、ice skate``
+- 🥌 ``bm:运动、冰壶、冬奥、冰上项目、curling``
+- 🎿 ``bm:运动、滑雪板、滑雪、冬天、ski``
+- 🪂 ``bm:运动、降落伞、跳伞、空降、parachute``
+- 🎳 ``bm:运动、保龄球、全中、strike、bowling``
+- 🏁 ``bm:运动、方格旗、终点、完成、冲线、finish、race``
+- 🎮 ``bm:娱乐、游戏手柄、打游戏、电子游戏、开黑、game、gaming``
+- 🕹️ ``bm:娱乐、街机摇杆、游戏、操控、复古游戏、joystick``
+- 🎰 ``bm:娱乐、老虎机、抽奖、手气、777、slot、lucky``
+- 🎲 ``bm:娱乐、骰子、随机、碰运气、摇骰子、dice、random``
+- ♟️ ``bm:娱乐、国际象棋、棋子、策略、chess``
+- 🃏 ``bm:娱乐、大小王、扑克牌、鬼牌、王炸、joker``
+- 🀄 ``bm:娱乐、麻将红中、麻将、打麻将、发财、mahjong``
+- 🎴 ``bm:娱乐、花札、纸牌、日式纸牌、card``
+- ♠️ ``bm:娱乐、黑桃、扑克花色、扑克、spade``
+- ♥️ ``bm:娱乐、红桃、扑克花色、扑克、heart``
+- ♦️ ``bm:娱乐、方块、扑克花色、扑克、diamond``
+- ♣️ ``bm:娱乐、梅花、扑克花色、扑克、club``
+- 🎭 ``bm:娱乐、戏剧面具、表演、演技、话剧、theater、drama``
+- 🖼️ ``bm:艺术、画框、图片、相框、海报、展览、frame、image``
+- 🎨 ``bm:艺术、调色板、设计、画画、配色、UI、art、design``
+- 🧵 ``bm:艺术、线轴、缝纫、线索、线程、thread``
+- 🪡 ``bm:艺术、绣花针、缝补、精细、needle``
+- 🧶 ``bm:艺术、毛线球、编织、手工、yarn``
+- 🎵 ``bm:音乐、单音符、唱歌、好听、BGM、旋律、note``
+- 🎶 ``bm:音乐、多音符、旋律、歌单、哼歌、music、notes``
+- 🎼 ``bm:音乐、五线谱、乐谱、作曲、score、music``
+- 🎤 ``bm:音乐、麦克风、唱歌、KTV、发言、开麦、mic、karaoke``
+- 🎧 ``bm:音乐、头戴耳机、听歌、耳机、沉浸、headphone、music``
+- 🎷 ``bm:音乐、萨克斯、爵士乐、乐器、sax``
+- 🪗 ``bm:音乐、手风琴、乐器、琴、accordion``
+- 🎸 ``bm:音乐、电吉他、吉他、摇滚、乐队、guitar``
+- 🎹 ``bm:音乐、钢琴键盘、钢琴、弹琴、编曲、piano``
+- 🎺 ``bm:音乐、小号、号角、吹号、trumpet``
+- 🎻 ``bm:音乐、小提琴、古典乐、乐器、violin``
+- 🥁 ``bm:音乐、小军鼓、打鼓、节奏、鼓点、drum``
+- 🪘 ``bm:音乐、长鼓、手鼓、非洲鼓、drum``
+- 🎬 ``bm:娱乐、场记板、拍电影、短视频、剪辑、开机、movie、video``
+- 🎪 ``bm:娱乐、马戏团、嘉年华、热闹、circus``
+- 🎟️ ``bm:娱乐、入场券、电影票、门票、券、ticket``
+- 🎫 ``bm:娱乐、车票门票、门票、优惠券、ticket``
+- 🏆 ``bm:节日、奖杯、冠军、成就、胜利、牛、trophy、winner``
+- 🥇 ``bm:节日、金牌、第一名、冠军、top1、gold、first``
+- 🥈 ``bm:节日、银牌、第二名、亚军、top2、silver``
+- 🥉 ``bm:节日、铜牌、第三名、季军、top3、bronze``
+- 🏅 ``bm:节日、运动奖牌、勋章、荣誉、medal``
+- 🎖️ ``bm:节日、军功章、勋章、荣誉奖章、medal``
+- 🏵️ ``bm:节日、花形徽章、小红花、表扬、rosette``
+- 🎗️ ``bm:节日、纪念丝带、公益丝带、纪念、ribbon``
+- 🎉 ``bm:节日、礼花筒、庆祝、撒花、恭喜、搞定、party、congrats``
+- 🎊 ``bm:节日、彩球礼花、庆祝、庆典、狂欢、confetti``
+- 🎈 ``bm:节日、红气球、气球、生日、派对、balloon``
+- 🎁 ``bm:节日、礼物盒、礼物、赠品、福利、惊喜、gift、present``
+- 🎀 ``bm:节日、蝴蝶结、少女心、包装、装饰、ribbon、bow``
+- 🪅 ``bm:节日、皮纳塔、彩罐、派对、pinata``
+- 🪩 ``bm:节日、迪斯科球、舞厅、闪耀派对、disco``
+- 🧧 ``bm:节日、红包、压岁钱、春节、恭喜发财、red envelope``
+- 🎆 ``bm:节日、烟花、跨年、春节、庆祝、fireworks``
+- 🎇 ``bm:节日、仙女棒、烟火、花火、sparkler``
+- 🎃 ``bm:节日、南瓜灯、万圣节、搞怪、halloween、pumpkin``
+- 🎄 ``bm:节日、圣诞树、圣诞节、Merry Christmas、christmas、tree``
+- 🎋 ``bm:节日、七夕许愿树、七夕、祈愿竹、tanabata``
+- 🎍 ``bm:节日、门松、日本新年、新年装饰、kadomatsu``
+- 🎎 ``bm:节日、人偶娃娃、节日娃娃、女儿节、dolls``
+- 🎏 ``bm:节日、鲤鱼旗、儿童节、旗帜、carp``
+- 🎐 ``bm:节日、风铃、夏天、清凉、wind chime``
+- 🎑 ``bm:节日、赏月、中秋节、团圆、moon viewing``
+- 🧸 ``bm:节日、泰迪熊、毛绒玩具、可爱、玩偶、teddy``
+- 🪆 ``bm:节日、俄罗斯套娃、套娃、嵌套、matryoshka``
+- 🪬 ``bm:节日、法蒂玛手、护身符、幸运符、hamsa``
+- ☮️ ``bm:符号、和平符号、和平、反战、peace``
+- ☯️ ``bm:符号、太极阴阳、阴阳、平衡、太极、yinyang``
+- 🕉️ ``bm:符号、奥姆符号、冥想、禅、om``
+- ☪️ ``bm:符号、星月符号、伊斯兰、弯月、crescent``
+- ✡️ ``bm:符号、六芒星、大卫之星、犹太星、star``
+- ☸️ ``bm:符号、法轮、佛法、禅宗、dharma``
+- ♈ ``bm:星座、白羊座、白羊、十二星座、aries``
+- ♉ ``bm:星座、金牛座、金牛、十二星座、taurus``
+- ♊ ``bm:星座、双子座、双子、十二星座、gemini``
+- ♋ ``bm:星座、巨蟹座、巨蟹、十二星座、cancer``
+- ♌ ``bm:星座、狮子座、狮子、十二星座、leo``
+- ♍ ``bm:星座、处女座、处女、十二星座、virgo``
+- ♎ ``bm:星座、天秤座、天秤、十二星座、libra``
+- ♏ ``bm:星座、天蝎座、天蝎、十二星座、scorpio``
+- ♐ ``bm:星座、射手座、射手、十二星座、sagittarius``
+- ♑ ``bm:星座、摩羯座、摩羯、十二星座、capricorn``
+- ♒ ``bm:星座、水瓶座、水瓶、十二星座、aquarius``
+- ♓ ``bm:星座、双鱼座、双鱼、十二星座、pisces``
+- 🏳️ ``bm:旗帜、白旗、投降、认输、休战、white flag、surrender``
+- 🏴 ``bm:旗帜、黑旗、暗黑、黑色旗帜、black flag``
+- 🚩 ``bm:旗帜、红三角旗、红旗、立flag、重点标记、flag``
+- 🏳️‍🌈 ``bm:旗帜、彩虹旗、多元、骄傲月、rainbow flag``
+- 🏴‍☠️ ``bm:旗帜、海盗旗、骷髅旗、海盗、pirate``
+- 🇨🇳 ``bm:国旗、中国、五星红旗、中国国旗、cn、china``
+- 🇭🇰 ``bm:国旗、香港、中国香港、香港区旗、hk、hong kong``
+- 🇲🇴 ``bm:国旗、澳门、中国澳门、澳门区旗、mo、macau``
+- 🇹🇼 ``bm:国旗、中国台湾、台湾、旗帜、tw、taiwan``
+- 🇺🇸 ``bm:国旗、美国、星条旗、美国国旗、us、usa、america``
+- 🇬🇧 ``bm:国旗、英国、米字旗、英国国旗、uk、gb、britain``
+- 🇯🇵 ``bm:国旗、日本、太阳旗、日本国旗、jp、japan``
+- 🇰🇷 ``bm:国旗、韩国、太极旗、韩国国旗、kr、korea``
+- 🇸🇬 ``bm:国旗、新加坡、新加坡国旗、狮城、sg、singapore``
+- 🇫🇷 ``bm:国旗、法国、法兰西、法国国旗、fr、france``
+- 🇩🇪 ``bm:国旗、德国、德意志、德国国旗、de、germany``
+- 🇮🇹 ``bm:国旗、意大利、意大利国旗、it、italy``
+- 🇪🇸 ``bm:国旗、西班牙、西班牙国旗、es、spain``
+- 🇵🇹 ``bm:国旗、葡萄牙、葡萄牙国旗、pt、portugal``
+- 🇨🇦 ``bm:国旗、加拿大、枫叶旗、加拿大国旗、ca、canada``
+- 🇦🇺 ``bm:国旗、澳大利亚、澳洲、澳大利亚国旗、au、australia``
+- 🇳🇿 ``bm:国旗、新西兰、纽西兰、新西兰国旗、nz、new zealand``
+- 🇷🇺 ``bm:国旗、俄罗斯、俄国、俄罗斯国旗、ru、russia``
+- 🇮🇳 ``bm:国旗、印度、印度国旗、in、india``
+- 🇧🇷 ``bm:国旗、巴西、巴西国旗、br、brazil``
+- 🇲🇽 ``bm:国旗、墨西哥、墨西哥国旗、mx、mexico``
+- 🇨🇭 ``bm:国旗、瑞士、瑞士国旗、ch、switzerland``
+- 🇳🇱 ``bm:国旗、荷兰、荷兰国旗、nl、netherlands``
+- 🇧🇪 ``bm:国旗、比利时、比利时国旗、be、belgium``
+- 🇸🇪 ``bm:国旗、瑞典、瑞典国旗、se、sweden``
+- 🇳🇴 ``bm:国旗、挪威、挪威国旗、no、norway``
+- 🇫🇮 ``bm:国旗、芬兰、芬兰国旗、fi、finland``
+- 🇩🇰 ``bm:国旗、丹麦、丹麦国旗、dk、denmark``
+- 🇹🇭 ``bm:国旗、泰国、泰国国旗、th、thailand``
+- 🇻🇳 ``bm:国旗、越南、越南国旗、vn、vietnam``
+- 🇲🇾 ``bm:国旗、马来西亚、大马、马来西亚国旗、my、malaysia``
+- 🇵🇭 ``bm:国旗、菲律宾、菲律宾国旗、ph、philippines``
+- 🇮🇩 ``bm:国旗、印度尼西亚、印尼、印尼国旗、id、indonesia``
+- 🇦🇪 ``bm:国旗、阿联酋、迪拜、阿联酋国旗、ae、uae``
+- 🇸🇦 ``bm:国旗、沙特阿拉伯、沙特、沙特国旗、sa、saudi``
+- 🇹🇷 ``bm:国旗、土耳其、土耳其国旗、tr、turkey``
+- 🇮🇱 ``bm:国旗、以色列、以色列国旗、il、israel``
+- 🇿🇦 ``bm:国旗、南非、南非国旗、za、south africa``
+- 🇵🇱 ``bm:国旗、波兰、波兰国旗、pl、poland``
+- 🇬🇷 ``bm:国旗、希腊、希腊国旗、gr、greece``
+- 🇮🇪 ``bm:国旗、爱尔兰、爱尔兰国旗、ie、ireland``
+- 🇦🇹 ``bm:国旗、奥地利、奥地利国旗、at、austria``
+- 🇺🇦 ``bm:国旗、乌克兰、乌克兰国旗、ua、ukraine``
+- 🇦🇷 ``bm:国旗、阿根廷、阿根廷国旗、ar、argentina``
