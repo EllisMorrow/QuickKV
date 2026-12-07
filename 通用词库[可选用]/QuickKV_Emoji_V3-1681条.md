@@ -406,10 +406,6 @@
 - 🙅 ``bm:人物、拒绝动作、不行、禁止、不要、no、stop``
 - 💁 ``bm:人物、托手、服务、顺便一提、提示、tip、info``
 - 🙇 ``bm:人物、鞠躬、道歉、拜托、感谢、对不起、bow、sorry``
-- 🤦‍♂️ ``bm:人物、男捂脸、无语、社死、facepalm``
-- 🤦‍♀️ ``bm:人物、女捂脸、无语、社死、facepalm``
-- 🤷‍♂️ ``bm:人物、男摊手、不知道、耸肩、shrug``
-- 🤷‍♀️ ``bm:人物、女摊手、不知道、耸肩、shrug``
 - 🗣️ ``bm:人物、说话人、发言、演讲、口播、speak、talk``
 - 👤 ``bm:人物、单人剪影、个人、用户、账号、user、profile``
 - 👥 ``bm:人物、多人剪影、团队、群体、用户组、team、users``
@@ -428,8 +424,6 @@
 - 👪 ``bm:人物、家庭、一家人、亲子、family``
 - 🧑‍🤝‍🧑 ``bm:人物、牵手、伙伴、朋友、同行、friends``
 - 🧑‍💻 ``bm:人物、程序员、开发、写代码、码农、编程、coder、developer``
-- 👨‍💻 ``bm:人物、男程序员、开发、码农、写代码、developer``
-- 👩‍💻 ``bm:人物、女程序员、开发、码农、写代码、developer``
 - 🧑‍💼 ``bm:人物、职场人、白领、上班族、商务、office、worker``
 - 🧑‍🏫 ``bm:人物、老师、教师、讲师、教学、teacher``
 - 🧑‍🎓 ``bm:人物、学生、毕业生、学习、学霸、student``
@@ -438,8 +432,7 @@
 - 🧑‍🚀 ``bm:人物、宇航员、航天员、太空、探索、astronaut、space``
 - 🧑‍⚖️ ``bm:人物、法官、裁判、公正、法律、judge``
 - 🧑‍🚒 ``bm:人物、消防员、救火、抢险、firefighter``
-- 🧑‍⚕️ ``bm:人物、医生、医护、护士、健康、doctor``
-- 👩‍⚕️ ``bm:人物、女医生、护士、医护、doctor、nurse``
+- 🧑‍⚕️ ``bm:人物、医生、医护、护士、健康、doctor、nurse``
 - 🧑‍🍳 ``bm:人物、厨师、大厨、做饭、美食、chef、cook``
 - 🧑‍🌾 ``bm:人物、农夫、种地、农业、farmer``
 - 🧑‍🔧 ``bm:人物、维修工、技师、修车、运维、mechanic``
@@ -1283,3 +1276,406 @@
 - 🇦🇹 ``bm:国旗、奥地利、奥地利国旗、at、austria``
 - 🇺🇦 ``bm:国旗、乌克兰、乌克兰国旗、ua、ukraine``
 - 🇦🇷 ``bm:国旗、阿根廷、阿根廷国旗、ar、argentina``
+- ☺️ ``bm:笑脸、温柔微笑、脸红微笑、开心、暖心、smile、blush``
+- 🥲 ``bm:笑脸、含泪笑、笑着哭、强颜欢笑、感动哭笑、苦中作乐、tear、smile``
+- 🧐 ``bm:思考、单片眼镜、审视、仔细看、怀疑观察、端详、monocle、inspect``
+- 🫩 ``bm:疲惫、眼袋脸、黑眼圈、熬夜、困倦不堪、好累、bags under eyes、tired``
+- 💋 ``bm:情绪、唇印、飞吻、亲亲、口红印、么么哒、kiss、lips``
+- 💌 ``bm:办公、情书、爱心信封、表白信、邀请函、love letter、mail``
+- ⛓️‍💥 ``bm:开发、断链、打破束缚、解绑、自由、突破限制、broken chain、free``
+- 🔇 ``bm:播放、静音、关闭声音、闭麦、无声、mute、silent``
+- 🔈 ``bm:播放、低音量、小声喇叭、音量小、speaker、low``
+- 🔉 ``bm:播放、中音量、喇叭、适中音量、speaker、medium``
+- 🔊 ``bm:播放、大音量、扬声器、声音开大、外放、loud、volume``
+- 🔫 ``bm:工具、水枪、玩具枪、射击、biubiu、water gun、pistol``
+- 🔮 ``bm:娱乐、水晶球、占卜、预测、玄学、算命、crystal ball、magic``
+- 🗿 ``bm:地标、摩艾石像、石像、面无表情、冷漠石头、稳如石像、moai、stone``
+- ⌚ ``bm:时间、手表、腕表、智能手表、看时间、watch、time``
+- 🌡️ ``bm:医疗、温度计、体温计、发烧测温、气温、thermometer、temp``
+- 🫆 ``bm:标识、指纹、生物识别、解锁、身份验证、线索、fingerprint、id``
+- 🪉 ``bm:音乐、竖琴、弦乐器、古典音乐、优雅、harp、music``
+- 🪏 ``bm:工具、铲子、铁锹、挖坑、填坑、施工、shovel、dig``
+- 🫟 ``bm:艺术、泼墨、颜料泼溅、墨点、涂鸦、污渍、splatter、paint``
+- 👕 ``bm:服饰、T恤、短袖、体恤、上衣、穿搭、tshirt、shirt``
+- 👖 ``bm:服饰、牛仔裤、长裤、裤子、穿搭、jeans、pants``
+- 👔 ``bm:服饰、领带衬衫、正装、衬衫、商务装、tie、shirt``
+- 🧥 ``bm:服饰、外套、大衣、风衣、夹克、coat、jacket``
+- 👗 ``bm:服饰、连衣裙、裙子、女装、礼服、dress``
+- 👚 ``bm:服饰、女式上衣、女装、衬衣、blouse、clothes``
+- 👘 ``bm:服饰、和服、传统服饰、浴衣、kimono``
+- 🥻 ``bm:服饰、纱丽、印度服饰、长裙、sari``
+- 🩱 ``bm:服饰、连体泳衣、泳衣、游泳装、swimsuit``
+- 🩲 ``bm:服饰、三角裤、内裤、泳裤、briefs``
+- 🩳 ``bm:服饰、短裤、沙滩裤、大裤衩、shorts``
+- 👙 ``bm:服饰、比基尼、泳装、海滩装、bikini``
+- 🥼 ``bm:服饰、白大褂、实验服、医生袍、科研、lab coat``
+- 🦺 ``bm:服饰、反光背心、安全背心、安全服、救生衣、safety vest``
+- 🧣 ``bm:服饰、围巾、保暖、冬天、scarf``
+- 🧤 ``bm:服饰、手套、保暖手套、冬日、gloves``
+- 🧦 ``bm:服饰、袜子、长袜、圣诞袜、socks``
+- 👝 ``bm:服饰、手拿包、小包、化妆包、收纳袋、clutch、pouch``
+- 🩴 ``bm:服饰、人字拖、拖鞋、凉拖、沙滩鞋、flip flop``
+- 👞 ``bm:服饰、皮鞋、男鞋、正装鞋、shoe``
+- 🥾 ``bm:服饰、登山靴、马丁靴、靴子、户外鞋、boot、hiking``
+- 🥿 ``bm:服饰、平底鞋、单鞋、便鞋、flat shoe``
+- 👡 ``bm:服饰、女式凉鞋、凉鞋、高跟凉鞋、sandal``
+- 🩰 ``bm:服饰、芭蕾舞鞋、舞鞋、舞蹈、ballet``
+- 👢 ``bm:服饰、长筒靴、女靴、高靴、boots``
+- 👒 ``bm:服饰、草帽、遮阳帽、太阳帽、度假帽、sun hat``
+- 🪖 ``bm:服饰、军用头盔、钢盔、防护盔、helmet``
+- ⛑️ ``bm:服饰、救援头盔、安全帽、急救头盔、rescue helmet``
+- 💄 ``bm:服饰、口红、美妆、唇膏、化妆、lipstick、makeup``
+- 📿 ``bm:服饰、念珠、佛珠、手串、项链、prayer beads``
+- 🪭 ``bm:服饰、折扇、扇子、消暑、古风扇、folding fan``
+- 🪮 ``bm:服饰、宽齿梳、梳子、头发护理、comb、hair pick``
+- 🧑‍✈️ ``bm:人物、飞行员、机长、开飞机、驾驶员、pilot``
+- 🧓 ``bm:人物、长者、老年人、长辈、older adult``
+- 👱 ``bm:人物、金发人、金发、外国友人、blond``
+- 👲 ``bm:人物、瓜皮帽、戴帽男子、传统帽、hat man``
+- 👳 ``bm:人物、头巾人、缠头巾、异域风情、turban``
+- 🧕 ``bm:人物、头巾女士、包头巾、女士、headscarf``
+- 🤵 ``bm:人物、新郎、穿礼服、西装革履、婚礼、groom、tuxedo``
+- 👰 ``bm:人物、新娘、婚纱、结婚、婚礼、bride、wedding``
+- 🤰 ``bm:人物、孕妇、怀孕、准妈妈、孕期、pregnant``
+- 🤱 ``bm:人物、母乳喂养、妈妈抱娃、育儿、哺乳、breastfeeding``
+- 🧑‍🍼 ``bm:人物、喂奶、奶瓶育儿、带娃、宝爸宝妈、feeding baby``
+- 🫅 ``bm:人物、戴皇冠的人、国王、贵宾、大佬、crown、royal``
+- 🧌 ``bm:人物、巨魔、怪兽、奇幻怪物、抬杠精、troll``
+- 💆 ``bm:动作、头部按摩、做SPA、放松、按头、massage、spa``
+- 💇 ``bm:动作、理发、剪头发、换发型、美发、haircut``
+- 🧖 ``bm:动作、蒸桑拿、汗蒸、泡汤放松、sauna``
+- 🕴️ ``bm:动作、悬浮西装人、腾空、职场特工、飘浮、levitate``
+- 👯 ``bm:动作、兔耳舞者、姐妹花、双人跳舞、派对、dancers``
+- 🚵 ``bm:动作、山地骑行、骑山地车、越野骑车、cycling、mountain bike``
+- 🤹 ``bm:动作、杂耍、多任务并行、多线程、忙不过来、juggling``
+- 💏 ``bm:动作、亲吻情侣、接吻、秀恩爱、爱情、kiss、couple``
+- 💑 ``bm:动作、爱心情侣、情侣、恋爱、官宣、couple、love``
+- 🌅 ``bm:风景、海面日出、日出、朝阳、早安、曙光、sunrise``
+- 🌄 ``bm:风景、山间日出、日出、破晓、清晨、sunrise、morning``
+- 🌠 ``bm:自然、流星、许愿、划过夜空、星光、shooting star、wish``
+- 🌁 ``bm:风景、起雾大桥、大雾、朦胧、雾天、foggy``
+- 🌒 ``bm:自然、蛾眉月、初月、月牙、月相、crescent moon``
+- 🌔 ``bm:自然、盈凸月、渐满月亮、月相、waxing gibbous``
+- 🌖 ``bm:自然、亏凸月、渐亏月亮、月相、waning gibbous``
+- 🌗 ``bm:自然、下弦月、半月、月相、last quarter``
+- 🌘 ``bm:自然、残月、月末月牙、月相、waning crescent``
+- 🌛 ``bm:自然、左脸月亮、微笑上弦月、月亮脸、moon face``
+- 🌜 ``bm:自然、右脸月亮、微笑下弦月、月亮脸、moon face``
+- 🏞️ ``bm:风景、国家公园、山水风光、自然景区、踏青、national park``
+- 🪾 ``bm:植物、枯树、光秃树枝、冬天树、萧条、枯萎、leafless tree``
+- 💮 ``bm:植物、白花印章、小红花、做得好、表扬花、white flower``
+- 🪷 ``bm:植物、莲花、荷花、清净、禅意、佛系、lotus``
+- 🪻 ``bm:植物、风信子、紫花、花草、春花、hyacinth``
+- 🪹 ``bm:自然、空鸟巢、鸟窝、安家、巢穴、empty nest``
+- 🪺 ``bm:自然、有蛋鸟巢、鸟窝、孵化、新生命、nest with eggs``
+- 🐒 ``bm:动物、小猴子、全身猴、活泼、猴、monkey``
+- 🐕‍🦺 ``bm:动物、服务犬、工作犬、警犬、辅助犬、service dog``
+- 🐆 ``bm:动物、猎豹、金钱豹、豹子、速度极快、leopard``
+- 🐽 ``bm:动物、猪鼻子、猪鼻、拱白菜、可爱、pig nose``
+- 🫎 ``bm:动物、驼鹿、麋鹿、鹿角、森林、moose``
+- 🫏 ``bm:动物、小毛驴、驴子、倔驴、拉磨、donkey``
+- 🦬 ``bm:动物、野牛、美洲野牛、强壮、bison``
+- 🦣 ``bm:动物、猛犸象、长毛象、史前巨兽、mammoth``
+- 🦫 ``bm:动物、河狸、海狸、勤劳筑坝、beaver``
+- 🦤 ``bm:动物、渡渡鸟、珍稀鸟、绝种鸟、dodo``
+- 🪶 ``bm:动物、羽毛、轻盈、鸿毛、写作羽毛、feather``
+- 🐦‍⬛ ``bm:动物、黑鸟、乌鸦、黑羽鸟、black bird``
+- 🪿 ``bm:动物、大鹅、白鹅、大白鹅、鹅鹅鹅、goose``
+- 🪳 ``bm:动物、蟑螂、小强、打不死、害虫、cockroach``
+- 🦠 ``bm:动物、微生物、病毒、细菌、感染、microbe、virus``
+- 🫜 ``bm:蔬菜、萝卜、根茎菜、甜菜根、白萝卜、root vegetable、radish``
+- 🫘 ``bm:蔬菜、豆子、咖啡豆、红豆、黑豆、beans``
+- 🫓 ``bm:美食、大饼、烤饼、薄饼、烙饼、flatbread``
+- 🫔 ``bm:美食、玉米粽、墨西哥粽、粽子、tamale``
+- 🥣 ``bm:美食、一碗汤、汤碗、早餐麦片、粥碗、bowl``
+- 🥡 ``bm:美食、外卖盒、打包盒、中餐盒、点外卖、takeout``
+- 🍶 ``bm:饮品、清酒、清酒瓶杯、日本清酒、小酌、sake``
+- 🫗 ``bm:饮品、倒水、倾倒液体、倒酒、漏水、pouring``
+- 🏺 ``bm:餐具、双耳陶罐、古董花瓶、水瓶、amphora``
+- 🪈 ``bm:音乐、长笛、笛子、吹笛、竹笛、flute``
+- 🪕 ``bm:音乐、班卓琴、弦乐、弹琴、banjo``
+- 🪇 ``bm:音乐、沙锤、打击乐、摇沙锤、maracas``
+- 🩼 ``bm:医疗、拐杖、腋拐、辅助行走、受伤、crutch``
+- 🚬 ``bm:家居、香烟、抽烟、吸烟、点烟、cigarette``
+- ⚱️ ``bm:工具、骨灰盒、坛子、纪念、urn``
+- 📯 ``bm:办公、邮政号角、号角、通知号、horn``
+- 🏘️ ``bm:建筑、住宅区、小区、好多房子、社区、houses``
+- 🛖 ``bm:建筑、茅草屋、小木屋、度假小屋、hut``
+- 🏩 ``bm:建筑、情侣酒店、爱心旅馆、酒店、love hotel``
+- 💒 ``bm:建筑、婚礼教堂、结婚殿堂、婚礼、wedding``
+- 🕍 ``bm:建筑、犹太教堂、宗教建筑、会堂、synagogue``
+- 🕋 ``bm:建筑、克尔白、麦加、朝觐、kaaba``
+- 🛝 ``bm:娱乐、滑梯、游乐场滑梯、儿童乐园、slide``
+- 💈 ``bm:建筑、理发店灯柱、理发店、剪发、barber``
+- 🛣️ ``bm:交通、高速公路、公路、自驾路、高速、highway``
+- 🛤️ ``bm:交通、铁轨、铁路、火车道、轨道、railway``
+- 🛞 ``bm:交通、轮胎、车轮、滚轮、开车、wheel``
+- 🎌 ``bm:节日、交叉国旗、双旗、日本节日、crossed flags``
+- 🏧 ``bm:标识、ATM、取款机、自动提款机、取钱、cash``
+- 🚰 ``bm:标识、饮用水、直饮水、水龙头、可饮用、potable water``
+- 🛂 ``bm:标识、护照检查、海关边检、出入境、护照、passport``
+- 🛃 ``bm:标识、海关、报关、行李检查、customs``
+- 🛄 ``bm:标识、行李提取、取行李、机场行李、baggage``
+- 🛅 ``bm:标识、行李寄存、寄存处、存包、luggage``
+- 🚳 ``bm:警示、禁止自行车、禁行单车、禁止骑车、no bicycles``
+- 🚭 ``bm:警示、禁止吸烟、禁烟、无烟区、no smoking``
+- 🚯 ``bm:警示、禁止乱扔垃圾、勿扔垃圾、爱护环境、no littering``
+- 🚱 ``bm:警示、非饮用水、不可饮用、禁止喝、non potable``
+- 🚷 ``bm:警示、禁止行人、行人禁入、禁止通行、no pedestrians``
+- 📵 ``bm:警示、禁止使用手机、禁用手机、静音开会、no phones``
+- 🔞 ``bm:警示、18禁、未成年人禁止、少儿不宜、成年向、nsfw、18+``
+- ☢️ ``bm:警示、核辐射、放射性、核能、高危警告、radioactive``
+- ☣️ ``bm:警示、生物危害、生化危机、有毒感染、biohazard``
+- 🔅 ``bm:标识、低亮度、调暗屏幕、亮度减、dim、brightness``
+- 🔆 ``bm:标识、高亮度、调亮屏幕、亮度加、bright``
+- 📳 ``bm:标识、震动模式、手机震动、振动、vibration``
+- 📴 ``bm:标识、手机关机、关闭手机、离线、phone off``
+- 💱 ``bm:金融、货币兑换、换汇、汇率、外汇、currency、exchange``
+- 💲 ``bm:金融、大美元符号、美元、美金、加钱、dollar、money``
+- ⚕️ ``bm:医疗、蛇杖标志、医学符号、医护、药学、medical``
+- 🟰 ``bm:符号、粗等号、等于、相等、等号、equals``
+- 〽️ ``bm:符号、歌唱交替符、起音符、曲线符号、mark``
+- Ⓜ️ ``bm:标识、圆圈M、地铁站、字母M、metro``
+- 🆑 ``bm:标识、CL按钮、清除、clear、cl``
+- 🆖 ``bm:标识、NG按钮、不行、重拍、不通过、ng``
+- ㊗️ ``bm:标识、圆圈祝、祝贺、恭喜、祝福、congrats``
+- ㊙️ ``bm:标识、圆圈秘、秘密、机密、保密、secret``
+- 🛐 ``bm:符号、祈祷场所、礼拜、宗教、worship``
+- ⚛️ ``bm:符号、原子符号、物理、科学、React、atom、science``
+- ✝️ ``bm:符号、十字架、拉丁十字、基督教、cross``
+- ☦️ ``bm:符号、东正教十字、十字架、东正教、orthodox``
+- 🕎 ``bm:符号、九灯台、光明节、烛台、menorah``
+- 🔯 ``bm:符号、带点六芒星、六角星、占卜、star``
+- 🪯 ``bm:符号、坎达符号、锡克教、宗教徽章、khanda``
+- ⛎ ``bm:星座、蛇夫座、十三星座、蛇夫、ophiuchus``
+- ⚧️ ``bm:符号、跨性别符号、性别多元、多元性别、transgender``
+- 🏳️‍⚧️ ``bm:旗帜、跨性别旗、粉蓝白旗、多元、trans flag``
+- 🕧 ``bm:时间、12点半、十二点半、午休、12:30、clock``
+- 🕜 ``bm:时间、1点半、一点半、下午一点半、1:30、clock``
+- 🕝 ``bm:时间、2点半、两点半、2:30、clock``
+- 🕞 ``bm:时间、3点半、三点半、下午茶、3:30、clock``
+- 🕟 ``bm:时间、4点半、四点半、4:30、clock``
+- 🕠 ``bm:时间、5点半、五点半、快下班、5:30、clock``
+- 🕡 ``bm:时间、6点半、六点半、晚饭、6:30、clock``
+- 🕢 ``bm:时间、7点半、七点半、晚上七点半、7:30、clock``
+- 🕣 ``bm:时间、8点半、八点半、8:30、clock``
+- 🕤 ``bm:时间、9点半、九点半、9:30、clock``
+- 🕥 ``bm:时间、10点半、十点半、10:30、clock``
+- 🕦 ``bm:时间、11点半、十一点半、快午饭、11:30、clock``
+- 🇦🇨 ``bm:国旗、阿森松岛、阿森松岛国旗、阿森松岛旗、ac、Ascension Island、flag ac``
+- 🇦🇩 ``bm:国旗、安道尔、安道尔国旗、安道尔旗、ad、Andorra、flag ad``
+- 🇦🇫 ``bm:国旗、阿富汗、阿富汗国旗、阿富汗旗、af、Afghanistan、flag af``
+- 🇦🇬 ``bm:国旗、安提瓜和巴布达、安提瓜和巴布达国旗、安提瓜和巴布达旗、ag、Antigua & Barbuda、flag ag``
+- 🇦🇮 ``bm:国旗、安圭拉、安圭拉国旗、安圭拉旗、ai、Anguilla、flag ai``
+- 🇦🇱 ``bm:国旗、阿尔巴尼亚、阿尔巴尼亚国旗、阿尔巴尼亚旗、al、Albania、flag al``
+- 🇦🇲 ``bm:国旗、亚美尼亚、亚美尼亚国旗、亚美尼亚旗、am、Armenia、flag am``
+- 🇦🇴 ``bm:国旗、安哥拉、安哥拉国旗、安哥拉旗、ao、Angola、flag ao``
+- 🇦🇶 ``bm:国旗、南极洲、南极洲国旗、南极洲旗、南极、aq、Antarctica、flag aq``
+- 🇦🇸 ``bm:国旗、美属萨摩亚、美属萨摩亚国旗、美属萨摩亚旗、as、American Samoa、flag as``
+- 🇦🇼 ``bm:国旗、阿鲁巴、阿鲁巴国旗、阿鲁巴旗、aw、Aruba、flag aw``
+- 🇦🇽 ``bm:国旗、奥兰群岛、奥兰群岛国旗、奥兰群岛旗、ax、Åland Islands、flag ax``
+- 🇦🇿 ``bm:国旗、阿塞拜疆、阿塞拜疆国旗、阿塞拜疆旗、az、Azerbaijan、flag az``
+- 🇧🇦 ``bm:国旗、波斯尼亚和黑塞哥维那、波斯尼亚和黑塞哥维那国旗、波斯尼亚和黑塞哥维那旗、ba、Bosnia & Herzegovina、flag ba``
+- 🇧🇧 ``bm:国旗、巴巴多斯、巴巴多斯国旗、巴巴多斯旗、bb、Barbados、flag bb``
+- 🇧🇩 ``bm:国旗、孟加拉国、孟加拉国国旗、孟加拉国旗、bd、Bangladesh、flag bd``
+- 🇧🇫 ``bm:国旗、布基纳法索、布基纳法索国旗、布基纳法索旗、bf、Burkina Faso、flag bf``
+- 🇧🇬 ``bm:国旗、保加利亚、保加利亚国旗、保加利亚旗、bg、Bulgaria、flag bg``
+- 🇧🇭 ``bm:国旗、巴林、巴林国旗、巴林旗、bh、Bahrain、flag bh``
+- 🇧🇮 ``bm:国旗、布隆迪、布隆迪国旗、布隆迪旗、bi、Burundi、flag bi``
+- 🇧🇯 ``bm:国旗、贝宁、贝宁国旗、贝宁旗、bj、Benin、flag bj``
+- 🇧🇱 ``bm:国旗、圣巴泰勒米、圣巴泰勒米国旗、圣巴泰勒米旗、bl、St. Barthélemy、flag bl``
+- 🇧🇲 ``bm:国旗、百慕大、百慕大国旗、百慕大旗、bm、Bermuda、flag bm``
+- 🇧🇳 ``bm:国旗、文莱、文莱国旗、文莱旗、bn、Brunei、flag bn``
+- 🇧🇴 ``bm:国旗、玻利维亚、玻利维亚国旗、玻利维亚旗、bo、Bolivia、flag bo``
+- 🇧🇶 ``bm:国旗、荷属加勒比区、荷属加勒比区国旗、荷属加勒比区旗、bq、Caribbean Netherlands、flag bq``
+- 🇧🇸 ``bm:国旗、巴哈马、巴哈马国旗、巴哈马旗、bs、Bahamas、flag bs``
+- 🇧🇹 ``bm:国旗、不丹、不丹国旗、不丹旗、bt、Bhutan、flag bt``
+- 🇧🇻 ``bm:国旗、布韦岛、布韦岛国旗、布韦岛旗、bv、Bouvet Island、flag bv``
+- 🇧🇼 ``bm:国旗、博茨瓦纳、博茨瓦纳国旗、博茨瓦纳旗、bw、Botswana、flag bw``
+- 🇧🇾 ``bm:国旗、白俄罗斯、白俄罗斯国旗、白俄罗斯旗、by、Belarus、flag by``
+- 🇧🇿 ``bm:国旗、伯利兹、伯利兹国旗、伯利兹旗、bz、Belize、flag bz``
+- 🇨🇨 ``bm:国旗、科科斯（基林）群岛、科科斯（基林）群岛国旗、科科斯（基林）群岛旗、cc、Cocos (Keeling) Islands、flag cc``
+- 🇨🇩 ``bm:国旗、刚果（金）、刚果（金）国旗、刚果（金）旗、刚果民主共和国、cd、Congo - Kinshasa、flag cd``
+- 🇨🇫 ``bm:国旗、中非共和国、中非共和国国旗、中非共和国旗、cf、Central African Republic、flag cf``
+- 🇨🇬 ``bm:国旗、刚果（布）、刚果（布）国旗、刚果（布）旗、刚果共和国、cg、Congo - Brazzaville、flag cg``
+- 🇨🇮 ``bm:国旗、科特迪瓦、科特迪瓦国旗、科特迪瓦旗、ci、Côte d’Ivoire、flag ci``
+- 🇨🇰 ``bm:国旗、库克群岛、库克群岛国旗、库克群岛旗、ck、Cook Islands、flag ck``
+- 🇨🇱 ``bm:国旗、智利、智利国旗、智利旗、cl、Chile、flag cl``
+- 🇨🇲 ``bm:国旗、喀麦隆、喀麦隆国旗、喀麦隆旗、cm、Cameroon、flag cm``
+- 🇨🇴 ``bm:国旗、哥伦比亚、哥伦比亚国旗、哥伦比亚旗、co、Colombia、flag co``
+- 🇨🇵 ``bm:国旗、克利珀顿岛、克利珀顿岛国旗、克利珀顿岛旗、cp、Clipperton Island、flag cp``
+- 🇨🇷 ``bm:国旗、哥斯达黎加、哥斯达黎加国旗、哥斯达黎加旗、cr、Costa Rica、flag cr``
+- 🇨🇺 ``bm:国旗、古巴、古巴国旗、古巴旗、cu、Cuba、flag cu``
+- 🇨🇻 ``bm:国旗、佛得角、佛得角国旗、佛得角旗、cv、Cape Verde、flag cv``
+- 🇨🇼 ``bm:国旗、库拉索、库拉索国旗、库拉索旗、cw、Curaçao、flag cw``
+- 🇨🇽 ``bm:国旗、圣诞岛、圣诞岛国旗、圣诞岛旗、cx、Christmas Island、flag cx``
+- 🇨🇾 ``bm:国旗、塞浦路斯、塞浦路斯国旗、塞浦路斯旗、cy、Cyprus、flag cy``
+- 🇨🇿 ``bm:国旗、捷克、捷克国旗、捷克旗、捷克共和国、cz、Czechia、flag cz``
+- 🇩🇬 ``bm:国旗、迪戈加西亚岛、迪戈加西亚岛国旗、迪戈加西亚岛旗、dg、Diego Garcia、flag dg``
+- 🇩🇯 ``bm:国旗、吉布提、吉布提国旗、吉布提旗、dj、Djibouti、flag dj``
+- 🇩🇲 ``bm:国旗、多米尼克、多米尼克国旗、多米尼克旗、dm、Dominica、flag dm``
+- 🇩🇴 ``bm:国旗、多米尼加共和国、多米尼加共和国国旗、多米尼加共和国旗、do、Dominican Republic、flag do``
+- 🇩🇿 ``bm:国旗、阿尔及利亚、阿尔及利亚国旗、阿尔及利亚旗、dz、Algeria、flag dz``
+- 🇪🇦 ``bm:国旗、休达及梅利利亚、休达及梅利利亚国旗、休达及梅利利亚旗、ea、Ceuta & Melilla、flag ea``
+- 🇪🇨 ``bm:国旗、厄瓜多尔、厄瓜多尔国旗、厄瓜多尔旗、ec、Ecuador、flag ec``
+- 🇪🇪 ``bm:国旗、爱沙尼亚、爱沙尼亚国旗、爱沙尼亚旗、ee、Estonia、flag ee``
+- 🇪🇬 ``bm:国旗、埃及、埃及国旗、埃及旗、eg、Egypt、flag eg``
+- 🇪🇭 ``bm:国旗、西撒哈拉、西撒哈拉国旗、西撒哈拉旗、eh、Western Sahara、flag eh``
+- 🇪🇷 ``bm:国旗、厄立特里亚、厄立特里亚国旗、厄立特里亚旗、er、Eritrea、flag er``
+- 🇪🇹 ``bm:国旗、埃塞俄比亚、埃塞俄比亚国旗、埃塞俄比亚旗、et、Ethiopia、flag et``
+- 🇪🇺 ``bm:国旗、欧盟、欧盟国旗、欧盟旗、欧洲联盟、eu、European Union、flag eu``
+- 🇫🇯 ``bm:国旗、斐济、斐济国旗、斐济旗、fj、Fiji、flag fj``
+- 🇫🇰 ``bm:国旗、福克兰群岛、福克兰群岛国旗、福克兰群岛旗、fk、Falkland Islands、flag fk``
+- 🇫🇲 ``bm:国旗、密克罗尼西亚、密克罗尼西亚国旗、密克罗尼西亚旗、fm、Micronesia、flag fm``
+- 🇫🇴 ``bm:国旗、法罗群岛、法罗群岛国旗、法罗群岛旗、fo、Faroe Islands、flag fo``
+- 🇬🇦 ``bm:国旗、加蓬、加蓬国旗、加蓬旗、ga、Gabon、flag ga``
+- 🇬🇩 ``bm:国旗、格林纳达、格林纳达国旗、格林纳达旗、gd、Grenada、flag gd``
+- 🇬🇪 ``bm:国旗、格鲁吉亚、格鲁吉亚国旗、格鲁吉亚旗、ge、Georgia、flag ge``
+- 🇬🇫 ``bm:国旗、法属圭亚那、法属圭亚那国旗、法属圭亚那旗、gf、French Guiana、flag gf``
+- 🇬🇬 ``bm:国旗、根西岛、根西岛国旗、根西岛旗、gg、Guernsey、flag gg``
+- 🇬🇭 ``bm:国旗、加纳、加纳国旗、加纳旗、gh、Ghana、flag gh``
+- 🇬🇮 ``bm:国旗、直布罗陀、直布罗陀国旗、直布罗陀旗、gi、Gibraltar、flag gi``
+- 🇬🇱 ``bm:国旗、格陵兰、格陵兰国旗、格陵兰旗、gl、Greenland、flag gl``
+- 🇬🇲 ``bm:国旗、冈比亚、冈比亚国旗、冈比亚旗、gm、Gambia、flag gm``
+- 🇬🇳 ``bm:国旗、几内亚、几内亚国旗、几内亚旗、gn、Guinea、flag gn``
+- 🇬🇵 ``bm:国旗、瓜德罗普、瓜德罗普国旗、瓜德罗普旗、gp、Guadeloupe、flag gp``
+- 🇬🇶 ``bm:国旗、赤道几内亚、赤道几内亚国旗、赤道几内亚旗、gq、Equatorial Guinea、flag gq``
+- 🇬🇸 ``bm:国旗、南乔治亚和南桑威奇群岛、南乔治亚和南桑威奇群岛国旗、南乔治亚和南桑威奇群岛旗、gs、South Georgia & South Sandwich Islands、flag gs``
+- 🇬🇹 ``bm:国旗、危地马拉、危地马拉国旗、危地马拉旗、gt、Guatemala、flag gt``
+- 🇬🇺 ``bm:国旗、关岛、关岛国旗、关岛旗、gu、Guam、flag gu``
+- 🇬🇼 ``bm:国旗、几内亚比绍、几内亚比绍国旗、几内亚比绍旗、gw、Guinea-Bissau、flag gw``
+- 🇬🇾 ``bm:国旗、圭亚那、圭亚那国旗、圭亚那旗、gy、Guyana、flag gy``
+- 🇭🇲 ``bm:国旗、赫德岛和麦克唐纳群岛、赫德岛和麦克唐纳群岛国旗、赫德岛和麦克唐纳群岛旗、hm、Heard & McDonald Islands、flag hm``
+- 🇭🇳 ``bm:国旗、洪都拉斯、洪都拉斯国旗、洪都拉斯旗、hn、Honduras、flag hn``
+- 🇭🇷 ``bm:国旗、克罗地亚、克罗地亚国旗、克罗地亚旗、hr、Croatia、flag hr``
+- 🇭🇹 ``bm:国旗、海地、海地国旗、海地旗、ht、Haiti、flag ht``
+- 🇭🇺 ``bm:国旗、匈牙利、匈牙利国旗、匈牙利旗、hu、Hungary、flag hu``
+- 🇮🇨 ``bm:国旗、加纳利群岛、加纳利群岛国旗、加纳利群岛旗、ic、Canary Islands、flag ic``
+- 🇮🇲 ``bm:国旗、马恩岛、马恩岛国旗、马恩岛旗、im、Isle of Man、flag im``
+- 🇮🇴 ``bm:国旗、英属印度洋领地、英属印度洋领地国旗、英属印度洋领地旗、io、British Indian Ocean Territory、flag io``
+- 🇮🇶 ``bm:国旗、伊拉克、伊拉克国旗、伊拉克旗、iq、Iraq、flag iq``
+- 🇮🇷 ``bm:国旗、伊朗、伊朗国旗、伊朗旗、ir、Iran、flag ir``
+- 🇮🇸 ``bm:国旗、冰岛、冰岛国旗、冰岛旗、冰岛共和国、北欧、is、Iceland、flag is``
+- 🇯🇪 ``bm:国旗、泽西岛、泽西岛国旗、泽西岛旗、je、Jersey、flag je``
+- 🇯🇲 ``bm:国旗、牙买加、牙买加国旗、牙买加旗、jm、Jamaica、flag jm``
+- 🇯🇴 ``bm:国旗、约旦、约旦国旗、约旦旗、jo、Jordan、flag jo``
+- 🇰🇪 ``bm:国旗、肯尼亚、肯尼亚国旗、肯尼亚旗、ke、Kenya、flag ke``
+- 🇰🇬 ``bm:国旗、吉尔吉斯斯坦、吉尔吉斯斯坦国旗、吉尔吉斯斯坦旗、kg、Kyrgyzstan、flag kg``
+- 🇰🇭 ``bm:国旗、柬埔寨、柬埔寨国旗、柬埔寨旗、kh、Cambodia、flag kh``
+- 🇰🇮 ``bm:国旗、基里巴斯、基里巴斯国旗、基里巴斯旗、ki、Kiribati、flag ki``
+- 🇰🇲 ``bm:国旗、科摩罗、科摩罗国旗、科摩罗旗、km、Comoros、flag km``
+- 🇰🇳 ``bm:国旗、圣基茨和尼维斯、圣基茨和尼维斯国旗、圣基茨和尼维斯旗、kn、St. Kitts & Nevis、flag kn``
+- 🇰🇵 ``bm:国旗、朝鲜、朝鲜国旗、朝鲜旗、北朝鲜、朝鲜民主主义人民共和国、kp、North Korea、flag kp``
+- 🇰🇼 ``bm:国旗、科威特、科威特国旗、科威特旗、kw、Kuwait、flag kw``
+- 🇰🇾 ``bm:国旗、开曼群岛、开曼群岛国旗、开曼群岛旗、ky、Cayman Islands、flag ky``
+- 🇰🇿 ``bm:国旗、哈萨克斯坦、哈萨克斯坦国旗、哈萨克斯坦旗、kz、Kazakhstan、flag kz``
+- 🇱🇦 ``bm:国旗、老挝、老挝国旗、老挝旗、la、Laos、flag la``
+- 🇱🇧 ``bm:国旗、黎巴嫩、黎巴嫩国旗、黎巴嫩旗、lb、Lebanon、flag lb``
+- 🇱🇨 ``bm:国旗、圣卢西亚、圣卢西亚国旗、圣卢西亚旗、lc、St. Lucia、flag lc``
+- 🇱🇮 ``bm:国旗、列支敦士登、列支敦士登国旗、列支敦士登旗、li、Liechtenstein、flag li``
+- 🇱🇰 ``bm:国旗、斯里兰卡、斯里兰卡国旗、斯里兰卡旗、lk、Sri Lanka、flag lk``
+- 🇱🇷 ``bm:国旗、利比里亚、利比里亚国旗、利比里亚旗、lr、Liberia、flag lr``
+- 🇱🇸 ``bm:国旗、莱索托、莱索托国旗、莱索托旗、ls、Lesotho、flag ls``
+- 🇱🇹 ``bm:国旗、立陶宛、立陶宛国旗、立陶宛旗、lt、Lithuania、flag lt``
+- 🇱🇺 ``bm:国旗、卢森堡、卢森堡国旗、卢森堡旗、卢森堡公国、lu、Luxembourg、flag lu``
+- 🇱🇻 ``bm:国旗、拉脱维亚、拉脱维亚国旗、拉脱维亚旗、lv、Latvia、flag lv``
+- 🇱🇾 ``bm:国旗、利比亚、利比亚国旗、利比亚旗、ly、Libya、flag ly``
+- 🇲🇦 ``bm:国旗、摩洛哥、摩洛哥国旗、摩洛哥旗、ma、Morocco、flag ma``
+- 🇲🇨 ``bm:国旗、摩纳哥、摩纳哥国旗、摩纳哥旗、摩纳哥公国、mc、Monaco、flag mc``
+- 🇲🇩 ``bm:国旗、摩尔多瓦、摩尔多瓦国旗、摩尔多瓦旗、md、Moldova、flag md``
+- 🇲🇪 ``bm:国旗、黑山、黑山国旗、黑山旗、me、Montenegro、flag me``
+- 🇲🇫 ``bm:国旗、法属圣马丁、法属圣马丁国旗、法属圣马丁旗、mf、St. Martin、flag mf``
+- 🇲🇬 ``bm:国旗、马达加斯加、马达加斯加国旗、马达加斯加旗、mg、Madagascar、flag mg``
+- 🇲🇭 ``bm:国旗、马绍尔群岛、马绍尔群岛国旗、马绍尔群岛旗、mh、Marshall Islands、flag mh``
+- 🇲🇰 ``bm:国旗、北马其顿、北马其顿国旗、北马其顿旗、mk、North Macedonia、flag mk``
+- 🇲🇱 ``bm:国旗、马里、马里国旗、马里旗、ml、Mali、flag ml``
+- 🇲🇲 ``bm:国旗、缅甸、缅甸国旗、缅甸旗、mm、Myanmar (Burma)、flag mm``
+- 🇲🇳 ``bm:国旗、蒙古、蒙古国旗、蒙古旗、蒙古国、mn、Mongolia、flag mn``
+- 🇲🇵 ``bm:国旗、北马里亚纳群岛、北马里亚纳群岛国旗、北马里亚纳群岛旗、mp、Northern Mariana Islands、flag mp``
+- 🇲🇶 ``bm:国旗、马提尼克、马提尼克国旗、马提尼克旗、mq、Martinique、flag mq``
+- 🇲🇷 ``bm:国旗、毛里塔尼亚、毛里塔尼亚国旗、毛里塔尼亚旗、mr、Mauritania、flag mr``
+- 🇲🇸 ``bm:国旗、蒙特塞拉特、蒙特塞拉特国旗、蒙特塞拉特旗、ms、Montserrat、flag ms``
+- 🇲🇹 ``bm:国旗、马耳他、马耳他国旗、马耳他旗、mt、Malta、flag mt``
+- 🇲🇺 ``bm:国旗、毛里求斯、毛里求斯国旗、毛里求斯旗、mu、Mauritius、flag mu``
+- 🇲🇻 ``bm:国旗、马尔代夫、马尔代夫国旗、马尔代夫旗、mv、Maldives、flag mv``
+- 🇲🇼 ``bm:国旗、马拉维、马拉维国旗、马拉维旗、mw、Malawi、flag mw``
+- 🇲🇿 ``bm:国旗、莫桑比克、莫桑比克国旗、莫桑比克旗、mz、Mozambique、flag mz``
+- 🇳🇦 ``bm:国旗、纳米比亚、纳米比亚国旗、纳米比亚旗、na、Namibia、flag na``
+- 🇳🇨 ``bm:国旗、新喀里多尼亚、新喀里多尼亚国旗、新喀里多尼亚旗、nc、New Caledonia、flag nc``
+- 🇳🇪 ``bm:国旗、尼日尔、尼日尔国旗、尼日尔旗、ne、Niger、flag ne``
+- 🇳🇫 ``bm:国旗、诺福克岛、诺福克岛国旗、诺福克岛旗、nf、Norfolk Island、flag nf``
+- 🇳🇬 ``bm:国旗、尼日利亚、尼日利亚国旗、尼日利亚旗、ng、Nigeria、flag ng``
+- 🇳🇮 ``bm:国旗、尼加拉瓜、尼加拉瓜国旗、尼加拉瓜旗、ni、Nicaragua、flag ni``
+- 🇳🇵 ``bm:国旗、尼泊尔、尼泊尔国旗、尼泊尔旗、np、Nepal、flag np``
+- 🇳🇷 ``bm:国旗、瑙鲁、瑙鲁国旗、瑙鲁旗、nr、Nauru、flag nr``
+- 🇳🇺 ``bm:国旗、纽埃、纽埃国旗、纽埃旗、nu、Niue、flag nu``
+- 🇴🇲 ``bm:国旗、阿曼、阿曼国旗、阿曼旗、om、Oman、flag om``
+- 🇵🇦 ``bm:国旗、巴拿马、巴拿马国旗、巴拿马旗、pa、Panama、flag pa``
+- 🇵🇪 ``bm:国旗、秘鲁、秘鲁国旗、秘鲁旗、pe、Peru、flag pe``
+- 🇵🇫 ``bm:国旗、法属波利尼西亚、法属波利尼西亚国旗、法属波利尼西亚旗、pf、French Polynesia、flag pf``
+- 🇵🇬 ``bm:国旗、巴布亚新几内亚、巴布亚新几内亚国旗、巴布亚新几内亚旗、pg、Papua New Guinea、flag pg``
+- 🇵🇰 ``bm:国旗、巴基斯坦、巴基斯坦国旗、巴基斯坦旗、巴铁、pk、Pakistan、flag pk``
+- 🇵🇲 ``bm:国旗、圣皮埃尔和密克隆群岛、圣皮埃尔和密克隆群岛国旗、圣皮埃尔和密克隆群岛旗、pm、St. Pierre & Miquelon、flag pm``
+- 🇵🇳 ``bm:国旗、皮特凯恩群岛、皮特凯恩群岛国旗、皮特凯恩群岛旗、pn、Pitcairn Islands、flag pn``
+- 🇵🇷 ``bm:国旗、波多黎各、波多黎各国旗、波多黎各旗、pr、Puerto Rico、flag pr``
+- 🇵🇸 ``bm:国旗、巴勒斯坦领土、巴勒斯坦领土国旗、巴勒斯坦领土旗、巴勒斯坦、ps、Palestinian Territories、flag ps``
+- 🇵🇼 ``bm:国旗、帕劳、帕劳国旗、帕劳旗、pw、Palau、flag pw``
+- 🇵🇾 ``bm:国旗、巴拉圭、巴拉圭国旗、巴拉圭旗、py、Paraguay、flag py``
+- 🇶🇦 ``bm:国旗、卡塔尔、卡塔尔国旗、卡塔尔旗、qa、Qatar、flag qa``
+- 🇷🇪 ``bm:国旗、留尼汪、留尼汪国旗、留尼汪旗、re、Réunion、flag re``
+- 🇷🇴 ``bm:国旗、罗马尼亚、罗马尼亚国旗、罗马尼亚旗、ro、Romania、flag ro``
+- 🇷🇸 ``bm:国旗、塞尔维亚、塞尔维亚国旗、塞尔维亚旗、rs、Serbia、flag rs``
+- 🇷🇼 ``bm:国旗、卢旺达、卢旺达国旗、卢旺达旗、rw、Rwanda、flag rw``
+- 🇸🇧 ``bm:国旗、所罗门群岛、所罗门群岛国旗、所罗门群岛旗、sb、Solomon Islands、flag sb``
+- 🇸🇨 ``bm:国旗、塞舌尔、塞舌尔国旗、塞舌尔旗、sc、Seychelles、flag sc``
+- 🇸🇩 ``bm:国旗、苏丹、苏丹国旗、苏丹旗、sd、Sudan、flag sd``
+- 🇸🇭 ``bm:国旗、圣赫勒拿、圣赫勒拿国旗、圣赫勒拿旗、sh、St. Helena、flag sh``
+- 🇸🇮 ``bm:国旗、斯洛文尼亚、斯洛文尼亚国旗、斯洛文尼亚旗、si、Slovenia、flag si``
+- 🇸🇯 ``bm:国旗、斯瓦尔巴和扬马延、斯瓦尔巴和扬马延国旗、斯瓦尔巴和扬马延旗、sj、Svalbard & Jan Mayen、flag sj``
+- 🇸🇰 ``bm:国旗、斯洛伐克、斯洛伐克国旗、斯洛伐克旗、sk、Slovakia、flag sk``
+- 🇸🇱 ``bm:国旗、塞拉利昂、塞拉利昂国旗、塞拉利昂旗、sl、Sierra Leone、flag sl``
+- 🇸🇲 ``bm:国旗、圣马力诺、圣马力诺国旗、圣马力诺旗、sm、San Marino、flag sm``
+- 🇸🇳 ``bm:国旗、塞内加尔、塞内加尔国旗、塞内加尔旗、sn、Senegal、flag sn``
+- 🇸🇴 ``bm:国旗、索马里、索马里国旗、索马里旗、so、Somalia、flag so``
+- 🇸🇷 ``bm:国旗、苏里南、苏里南国旗、苏里南旗、sr、Suriname、flag sr``
+- 🇸🇸 ``bm:国旗、南苏丹、南苏丹国旗、南苏丹旗、ss、South Sudan、flag ss``
+- 🇸🇹 ``bm:国旗、圣多美和普林西比、圣多美和普林西比国旗、圣多美和普林西比旗、st、São Tomé & Príncipe、flag st``
+- 🇸🇻 ``bm:国旗、萨尔瓦多、萨尔瓦多国旗、萨尔瓦多旗、sv、El Salvador、flag sv``
+- 🇸🇽 ``bm:国旗、荷属圣马丁、荷属圣马丁国旗、荷属圣马丁旗、sx、Sint Maarten、flag sx``
+- 🇸🇾 ``bm:国旗、叙利亚、叙利亚国旗、叙利亚旗、sy、Syria、flag sy``
+- 🇸🇿 ``bm:国旗、斯威士兰、斯威士兰国旗、斯威士兰旗、sz、Eswatini、flag sz``
+- 🇹🇦 ``bm:国旗、特里斯坦-达库尼亚群岛、特里斯坦-达库尼亚群岛国旗、特里斯坦-达库尼亚群岛旗、ta、Tristan da Cunha、flag ta``
+- 🇹🇨 ``bm:国旗、特克斯和凯科斯群岛、特克斯和凯科斯群岛国旗、特克斯和凯科斯群岛旗、tc、Turks & Caicos Islands、flag tc``
+- 🇹🇩 ``bm:国旗、乍得、乍得国旗、乍得旗、td、Chad、flag td``
+- 🇹🇫 ``bm:国旗、法属南部领地、法属南部领地国旗、法属南部领地旗、tf、French Southern Territories、flag tf``
+- 🇹🇬 ``bm:国旗、多哥、多哥国旗、多哥旗、tg、Togo、flag tg``
+- 🇹🇯 ``bm:国旗、塔吉克斯坦、塔吉克斯坦国旗、塔吉克斯坦旗、tj、Tajikistan、flag tj``
+- 🇹🇰 ``bm:国旗、托克劳、托克劳国旗、托克劳旗、tk、Tokelau、flag tk``
+- 🇹🇱 ``bm:国旗、东帝汶、东帝汶国旗、东帝汶旗、tl、Timor-Leste、flag tl``
+- 🇹🇲 ``bm:国旗、土库曼斯坦、土库曼斯坦国旗、土库曼斯坦旗、tm、Turkmenistan、flag tm``
+- 🇹🇳 ``bm:国旗、突尼斯、突尼斯国旗、突尼斯旗、tn、Tunisia、flag tn``
+- 🇹🇴 ``bm:国旗、汤加、汤加国旗、汤加旗、to、Tonga、flag to``
+- 🇹🇹 ``bm:国旗、特立尼达和多巴哥、特立尼达和多巴哥国旗、特立尼达和多巴哥旗、tt、Trinidad & Tobago、flag tt``
+- 🇹🇻 ``bm:国旗、图瓦卢、图瓦卢国旗、图瓦卢旗、tv、Tuvalu、flag tv``
+- 🇹🇿 ``bm:国旗、坦桑尼亚、坦桑尼亚国旗、坦桑尼亚旗、tz、Tanzania、flag tz``
+- 🇺🇬 ``bm:国旗、乌干达、乌干达国旗、乌干达旗、ug、Uganda、flag ug``
+- 🇺🇲 ``bm:国旗、美国本土外小岛屿、美国本土外小岛屿国旗、美国本土外小岛屿旗、um、U.S. Outlying Islands、flag um``
+- 🇺🇳 ``bm:国旗、联合国、联合国国旗、联合国旗、UN、United Nations、flag un``
+- 🇺🇾 ``bm:国旗、乌拉圭、乌拉圭国旗、乌拉圭旗、uy、Uruguay、flag uy``
+- 🇺🇿 ``bm:国旗、乌兹别克斯坦、乌兹别克斯坦国旗、乌兹别克斯坦旗、uz、Uzbekistan、flag uz``
+- 🇻🇦 ``bm:国旗、梵蒂冈、梵蒂冈国旗、梵蒂冈旗、教廷、梵蒂冈城、va、Vatican City、flag va``
+- 🇻🇨 ``bm:国旗、圣文森特和格林纳丁斯、圣文森特和格林纳丁斯国旗、圣文森特和格林纳丁斯旗、vc、St. Vincent & Grenadines、flag vc``
+- 🇻🇪 ``bm:国旗、委内瑞拉、委内瑞拉国旗、委内瑞拉旗、ve、Venezuela、flag ve``
+- 🇻🇬 ``bm:国旗、英属维尔京群岛、英属维尔京群岛国旗、英属维尔京群岛旗、vg、British Virgin Islands、flag vg``
+- 🇻🇮 ``bm:国旗、美属维尔京群岛、美属维尔京群岛国旗、美属维尔京群岛旗、vi、U.S. Virgin Islands、flag vi``
+- 🇻🇺 ``bm:国旗、瓦努阿图、瓦努阿图国旗、瓦努阿图旗、vu、Vanuatu、flag vu``
+- 🇼🇫 ``bm:国旗、瓦利斯和富图纳、瓦利斯和富图纳国旗、瓦利斯和富图纳旗、wf、Wallis & Futuna、flag wf``
+- 🇼🇸 ``bm:国旗、萨摩亚、萨摩亚国旗、萨摩亚旗、ws、Samoa、flag ws``
+- 🇽🇰 ``bm:国旗、科索沃、科索沃国旗、科索沃旗、xk、Kosovo、flag xk``
+- 🇾🇪 ``bm:国旗、也门、也门国旗、也门旗、ye、Yemen、flag ye``
+- 🇾🇹 ``bm:国旗、马约特、马约特国旗、马约特旗、yt、Mayotte、flag yt``
+- 🇿🇲 ``bm:国旗、赞比亚、赞比亚国旗、赞比亚旗、zm、Zambia、flag zm``
+- 🇿🇼 ``bm:国旗、津巴布韦、津巴布韦国旗、津巴布韦旗、zw、Zimbabwe、flag zw``
+- 🏴󠁧󠁢󠁥󠁮󠁧󠁿 ``bm:国旗、英格兰、英格兰旗、英国英格兰、england、flag england``
+- 🏴󠁧󠁢󠁳󠁣󠁴󠁿 ``bm:国旗、苏格兰、苏格兰旗、英国苏格兰、scotland、flag scotland``
+- 🏴󠁧󠁢󠁷󠁬󠁳󠁿 ``bm:国旗、威尔士、威尔士旗、英国威尔士、wales、flag wales``
