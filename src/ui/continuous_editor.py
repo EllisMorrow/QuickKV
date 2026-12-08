@@ -18,6 +18,36 @@ from ui.continuous_candidates import ContinuousCandidateDelegate, presentation
 _VISIBLE_ROWS = 5
 
 
+class PanelResizeHandle(QLabel):
+    resized = Signal(int, int)
+    finished = Signal()
+
+    def __init__(self, panel):
+        super().__init__("◢", panel)
+        self.setAlignment(Qt.AlignCenter)
+        self.setFixedSize(16, 16)
+        self.setCursor(Qt.SizeFDiagCursor)
+        self.setToolTip("拖动调整宽度和高度")
+        self._origin = None
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self._origin = event.globalPosition().toPoint()
+            self._size = self.parentWidget().size()
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self._origin is not None:
+            delta = event.globalPosition().toPoint() - self._origin
+            self.resized.emit(self._size.width() + delta.x(), self._size.height() + delta.y())
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self._origin is not None:
+            self._origin = None
+            self.finished.emit()
+            event.accept()
+
+
 class ContinuousEditor(QWidget):
     submit_requested = Signal(str)
     copy_requested = Signal(str)
@@ -71,6 +101,13 @@ class ContinuousEditor(QWidget):
         self.preview.setOpenLinks(False)
         self.preview.document().setDocumentMargin(9)
         self.preview.hide()
+        self._panel_sizes = dict(getattr(settings, "continuous_sizes", {}))
+        self._resize_handles = {}
+        for name, panel in (("candidates", self.candidates), ("preview", self.preview)):
+            handle = PanelResizeHandle(panel)
+            handle.resized.connect(lambda w, h, key=name: self._resize_panel(key, w, h))
+            handle.finished.connect(self._save_panel_sizes)
+            self._resize_handles[name] = handle
 
         self.lookup_button = QPushButton("找词")
         self.lookup_button.setToolTip("找词（Ctrl+J）")
@@ -374,8 +411,7 @@ class ContinuousEditor(QWidget):
             return
         block = item.data(Qt.UserRole)
         bounds_width = self.editor.viewport().width()
-        usable_width = bounds_width * 46 // 100 if self._reserve_preview and bounds_width >= 320 else bounds_width
-        if self._needs_preview(block, min(360, usable_width)):
+        if self._needs_preview(block, self._candidate_width(bounds_width)):
             text, leading, colors = presentation(block, self.settings)
             theme = THEMES[self.settings.theme]
             wrap = getattr(self.settings, "word_wrap_enabled", False)
@@ -389,6 +425,27 @@ class ContinuousEditor(QWidget):
             self.preview.hide()
             self._position_candidates()
 
+    def _resize_panel(self, name, width, height):
+        self._panel_sizes[name] = (max(100, width), max(50, height))
+        self._position_candidates()
+
+    def _save_panel_sizes(self):
+        previous = getattr(self.settings, "continuous_sizes", None)
+        if previous is None or previous == self._panel_sizes:
+            return
+        self.settings.continuous_sizes = dict(self._panel_sizes)
+        if self.settings.save() is False:
+            self.settings.continuous_sizes = previous
+
+    def _candidate_width(self, available):
+        preferred, _ = self._panel_sizes.get("candidates", (0, 0))
+        if self._reserve_preview and available >= 320:
+            limit = available - 126
+            default = min(360, available * 46 // 100)
+        else:
+            limit, default = available, min(360, available)
+        return min(preferred or default, limit)
+
     def _position_candidates(self, *_):
         if self.candidates.isHidden() or self._replacement is None:
             return
@@ -396,7 +453,7 @@ class ContinuousEditor(QWidget):
         bounds = viewport.geometry()
         has_preview = not self.preview.isHidden()
         side_by_side = self._reserve_preview and bounds.width() >= 320
-        width = min(360, bounds.width() * 46 // 100 if side_by_side else bounds.width())
+        width = self._candidate_width(bounds.width())
         if width <= 0:
             return
         if self.results.count():
@@ -405,14 +462,26 @@ class ContinuousEditor(QWidget):
             reserve = self.lookup.sizeHint().height() if self._manual else 0
             if has_preview and not side_by_side:
                 reserve += min(90, bounds.height() // 2)
+            _, preferred_height = self._panel_sizes.get("candidates", (0, 0))
+            if preferred_height:
+                layout = self.candidates.layout()
+                margins = layout.contentsMargins()
+                chrome = margins.top() + margins.bottom()
+                for label in (self.lookup, self.range_label):
+                    if not label.isHidden():
+                        chrome += label.sizeHint().height() + layout.spacing()
+                height = max(row + 2, preferred_height - chrome)
             self.results.setFixedHeight(min(height, max(row + 2, bounds.height() - reserve - 32)))
         height = self.candidates.sizeHint().height()
         caret = self.editor.cursorRect().translated(bounds.topLeft())
         gap = 6
-        preview_width = min(420, bounds.width() - width - gap) if side_by_side else width
-        total_width = width + gap + preview_width if side_by_side else width
+        preferred_width, preferred_height = self._panel_sizes.get("preview", (0, 0))
+        preview_width = (min(preferred_width or 420, bounds.width() - width - gap)
+                         if side_by_side else min(preferred_width or width, bounds.width()))
+        total_width = width + gap + preview_width if side_by_side else max(width, preview_width) if has_preview else width
         remaining = max(1, bounds.height() - height - gap)
-        preview_height = min(320, bounds.height()) if side_by_side else min(240, remaining)
+        preview_height = (min(preferred_height or 320, bounds.height()) if side_by_side
+                          else min(preferred_height or 240, remaining))
         total_height = height + gap + preview_height if has_preview and not side_by_side else height
         x = max(bounds.left(), min(caret.left(), bounds.right() - total_width + 1))
         below = caret.bottom() + 3
@@ -428,6 +497,10 @@ class ContinuousEditor(QWidget):
                 preview_x, preview_y = x, y + height + gap
             self.preview.setGeometry(preview_x, preview_y, preview_width, preview_height)
             self.preview.raise_()
+        for handle in self._resize_handles.values():
+            panel = handle.parentWidget()
+            handle.move(panel.width() - handle.width(), panel.height() - handle.height())
+            handle.raise_()
 
     def _accept(self, item):
         if self._ime_widget is not None or self._replacement is None or not self.expand_entry:

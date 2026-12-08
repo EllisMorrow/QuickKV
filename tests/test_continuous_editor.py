@@ -126,6 +126,19 @@ class ContinuousEditorTests(unittest.TestCase):
         self.assertEqual([b["parent"] for b in matches], [b["parent"] for b in expected])
         self.assertEqual([b["parent"] for b in matches], ["退款进度", "退款说明", "售后事项"])
 
+    def test_automatic_single_chinese_character_matches_inside_title(self):
+        manager = WordManager.__new__(WordManager)
+        manager.ranking_state = None
+        manager.word_blocks = [manager._preprocess_block({
+            "parent": "项目核对", "full_content": "项目核对", "aliases": [],
+        })]
+        self.widget.word_manager = manager
+        self.seed("备注：核")
+        self.widget._refresh_after_input()
+        self.widget._refresh_results()
+        self.assertFalse(self.widget.candidates.isHidden())
+        self.assertEqual(self.widget.results.item(0).text(), "项目核对")
+
     def test_manual_fuzzy_query_only_replaces_selected_text(self):
         self.seed("保留 🙂 关键词 保留")
         cursor = self.editor.textCursor()
@@ -240,5 +253,21 @@ class ContinuousEditorTests(unittest.TestCase):
         self.assertEqual(self.widget.candidates.geometry(), list_geometry)
         QTest.keyClick(self.editor, Qt.Key_Up)
         self.assertFalse(self.widget.preview.isHidden())
+        from PySide6.QtCore import QPoint
+        from core.settings import SettingsManager
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "config.ini")
+            self.widget.settings = SettingsManager(path)
+            for name, panel in (("candidates", self.widget.candidates), ("preview", self.widget.preview)):
+                handle = self.widget._resize_handles[name]
+                start = handle.rect().center()
+                before = panel.size()
+                QTest.mousePress(handle, Qt.LeftButton, pos=start)
+                QTest.mouseMove(handle, start - QPoint(24, 30))
+                QTest.mouseRelease(handle, Qt.LeftButton)
+                self.assertLess(panel.width(), before.width())
+                self.assertLess(panel.height(), before.height())
+            self.assertEqual(SettingsManager(path).continuous_sizes, self.widget._panel_sizes)
         QTest.keyClick(self.editor, Qt.Key_Escape)
         self.assertTrue(self.widget.preview.isHidden())

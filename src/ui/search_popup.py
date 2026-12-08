@@ -446,6 +446,12 @@ class SearchPopup(QWidget):
                 self.move(max(area.left(), min(self.x(), area.right() - self.width() + 1)),
                           max(area.top(), min(self.y(), area.bottom() - self.height() + 1)))
         self._focus_mode(clear_search=False)
+        # Refresh the shadow's cached source after switching the visible editor.
+        self.layout().activate()
+        self.popup_shadow.update()
+        self.container.update()
+        self.update()
+        QTimer.singleShot(0, self, self.repaint)
 
     def _focus_mode(self, *, clear_search):
         if self.input_mode == InputMode.COMPOSITION:

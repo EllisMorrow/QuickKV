@@ -77,6 +77,11 @@ class SettingsManager:
             self.paste_mode = PASTE_MODE_CTRL_V
         self.width = self._getint('Window', 'width', self.width)
         self.height = self._getint('Window', 'height', self.height)
+        for panel in ("candidates", "preview"):
+            self.continuous_sizes[panel] = tuple(
+                max(0, self._getint("Window", f"continuous_{panel}_{axis}", 0))
+                for axis in ("width", "height")
+            )
         self.theme = self._get('Theme', 'mode', self.theme)
         self.font_size = self._getint('Font', 'size', self.font_size)
         self.font_family = self._get('Font', 'family', self.font_family)
@@ -124,6 +129,7 @@ class SettingsManager:
         self.paste_mode = PASTE_MODE_CTRL_V
         self.width = 450
         self.height = 300
+        self.continuous_sizes = {"candidates": (0, 0), "preview": (0, 0)}
         self.theme = 'dark'
         self.font_size = 14
         self.font_family = ""
@@ -195,6 +201,9 @@ class SettingsManager:
         candidate['General']['composition_hotkey'] = self.composition_hotkey.replace('%', '%%')
         candidate['Window']['width'] = str(self.width)
         candidate['Window']['height'] = str(self.height)
+        for panel, (width, height) in self.continuous_sizes.items():
+            candidate["Window"][f"continuous_{panel}_width"] = str(width)
+            candidate["Window"][f"continuous_{panel}_height"] = str(height)
         candidate['Theme']['mode'] = self.theme.replace('%', '%%')
         candidate['Font']['size'] = str(self.font_size)
         candidate['Font']['family'] = self.font_family.replace('%', '%%')

@@ -7,7 +7,7 @@ import re
 _LATIN = re.compile(r"[A-Za-z0-9_]+$")
 _LATIN_PHRASE = re.compile(r"[A-Za-z0-9_]+(?: +[A-Za-z0-9_]+)+$")
 _LATIN_CHAR = re.compile(r"[A-Za-z0-9_]")
-_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\U00020000-\U000323af]{2,8}$")
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\U00020000-\U000323af]{1,8}$")
 
 
 
@@ -88,9 +88,9 @@ class ContinuousMatcher:
             return fragment, matches or self._prefix_matches(fragment)
         han = _HAN.search(before)
         if han:
-            for index in range(len(han[0]) - 1):
+            for index in range(len(han[0])):
                 fragment = han[0][index:]
-                matches = self._prefix_matches(fragment)
+                matches = self._find_matches(fragment) or self._prefix_matches(fragment)
                 if matches:
                     return fragment, matches
         return "", []
