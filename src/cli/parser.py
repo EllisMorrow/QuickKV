@@ -550,6 +550,14 @@ def build_parser():
     p_crel.add_argument("--name")
     p_crel.add_argument("--no-select", action="store_true")
 
+    p_ccomp = comp_sub.add_parser("compose", help="纯内存只读构造组合输入大纲并逐 token 回检（零草稿副作用）")
+    p_ccomp.add_argument("--json", dest="payload_json", help="内联 JSON 对象（含 items 或 nodes）")
+    p_ccomp.add_argument("--file", help="从 JSON 文件读取请求")
+    p_ccomp.add_argument("--stdin", action="store_true", help="从 stdin 读取 JSON 请求")
+    p_ccomp.add_argument("--no-strict-prefix-order", dest="no_strict_prefix_order", action="store_true")
+    p_ccomp.add_argument("--indent", default="  ")
+    p_ccomp.add_argument("--separator", default="：")
+
     # comp catalog
     p_ccat = comp_sub.add_parser("catalog", help="组合输入词库清单声明式管理")
     ccat_sub = p_ccat.add_subparsers(dest="_cmd_subaction", required=True)
@@ -909,6 +917,20 @@ def translate_namespace(ns):
                 "text": _read_text_input(ns.text, ns.file, ns.stdin),
                 "name": ns.name, "select": not ns.no_select,
             }
+        if act == "compose":
+            payload = _read_json_input(ns.payload_json, ns.file, ns.stdin)
+            if not isinstance(payload, dict):
+                raise AppError("INVALID_ARGUMENT", "comp compose 需要 JSON 对象输入（包含 items 或 nodes）。", mutated=False)
+            args = dict(payload)
+            if ns.no_strict_prefix_order:
+                args["strict_prefix_order"] = False
+            elif "strict_prefix_order" not in args:
+                args["strict_prefix_order"] = True
+            if "indent" not in args:
+                args["indent"] = ns.indent
+            if "separator" not in args:
+                args["separator"] = ns.separator
+            return "comp.compose", args
         if act == "catalog":
             if sub == "apply":
                 manifest = _read_json_input(ns.manifest_json, ns.file, ns.stdin)

@@ -1466,6 +1466,335 @@ def handle_comp_doc_update_token(ctx, args, warnings):
     return {"module_id": module.id, "revision": new_rev, "token": asdict(new_token), "text": updated.text}
 
 
+def _compose_choice_from_spec(raw, catalog, *, role_label="token"):
+    """Validate and convert a raw choice spec (str or dict) into a native Choice."""
+    if isinstance(raw, str):
+        txt = raw.strip()
+        if not txt or any(c in txt for c in "\r\n\u2029"):
+            raise AppError("VALIDATION_ERROR", f"{role_label} 文本须为非空单行。", mutated=False)
+        return Choice(text=txt)
+    if isinstance(raw, dict):
+        gid = str(raw.get("group_id") or "").strip()
+        oid = str(raw.get("option_id") or "").strip()
+        txt = str(raw.get("text") if raw.get("text") is not None else raw.get("value", "")).strip()
+        if any(c in txt for c in "\r\n\u2029"):
+            raise AppError("VALIDATION_ERROR", f"{role_label} 文本须为单行。", mutated=False)
+        if gid and catalog is not None:
+            grp = catalog.group(gid)
+            if grp is None:
+                raise AppError("VALIDATION_ERROR", f"未找到词组：{gid}", mutated=False)
+            if grp.kind in ("number", "numeric"):
+                # Use QuickKV native Decimal Numeric validator/formatter
+                unit = grp.numeric.unit or ""
+                raw_num = txt[:-len(unit)].strip() if (unit and txt.endswith(unit)) else txt
+                try:
+                    formatted = grp.numeric.format_value(raw_num)
+                except ValueError as exc:
+                    raise AppError("VALIDATION_ERROR", f"数值不符合词组 {grp.name} 约束：{exc}", mutated=False)
+                return Choice(text=formatted, group_id=gid, option_id=oid)
+            if oid:
+                opt = next((o for o in grp.options if o.id == oid), None)
+                if opt is None:
+                    raise AppError("VALIDATION_ERROR", f"词组 {grp.name} 中未找到选项：{oid}", mutated=False)
+                if opt.category:
+                    raise AppError("VALIDATION_ERROR", f"分类节点不能作为普通词条选择：{opt.text}", mutated=False)
+                return Choice(text=txt or opt.value(), group_id=gid, option_id=oid)
+        if not txt:
+            raise AppError("VALIDATION_ERROR", f"{role_label} 文本不能为空。", mutated=False)
+        return Choice(text=txt, group_id=gid, option_id=oid)
+    raise AppError("VALIDATION_ERROR", f"{role_label} 格式无效。", mutated=False)
+
+
+def _compose_token_spec(spec, catalog, *, field_path=""):
+    """Render one structured token (main + prefixes + suffixes) using native Token.render()."""
+    if isinstance(spec, str):
+        choice = _compose_choice_from_spec(spec, catalog, role_label=field_path or "value")
+        return choice.text, None
+    if isinstance(spec, dict) and ("main" in spec or "prefixes" in spec or "suffixes" in spec):
+        main_raw = spec.get("main")
+        if main_raw is None or (isinstance(main_raw, str) and not main_raw.strip()):
+            raise AppError("VALIDATION_ERROR", f"{field_path or 'token'} 缺少有效的 main。", mutated=False)
+        main = _compose_choice_from_spec(main_raw, catalog, role_label=f"{field_path}.main")
+        prefixes = tuple(
+            _compose_choice_from_spec(p, catalog, role_label=f"{field_path}.prefixes[{i}]")
+            for i, p in enumerate(spec.get("prefixes") or ())
+        )
+        suffixes = tuple(
+            _compose_choice_from_spec(s, catalog, role_label=f"{field_path}.suffixes[{i}]")
+            for i, s in enumerate(spec.get("suffixes") or ())
+        )
+        tok = Token(0, 0, "", main, prefixes, suffixes)
+        literal = tok.render()
+        if prefixes and catalog is not None and main.group_id:
+            grp = catalog.group(main.group_id)
+            if grp is not None and grp.prefixes:
+                if not is_modifier_order_canonical(prefixes, grp.prefixes):
+                    pass  # Reported explicitly by recognizer verification below
+        meta = {
+            "path": field_path,
+            "literal": literal,
+            "main": asdict(main),
+            "prefixes": [asdict(p) for p in prefixes],
+            "suffixes": [asdict(s) for s in suffixes],
+            "has_roles": bool(
+                prefixes or suffixes
+                or main.group_id or any(p.group_id for p in prefixes) or any(s.group_id for s in suffixes)
+            ),
+        }
+        return literal, meta
+    choice = _compose_choice_from_spec(spec, catalog, role_label=field_path or "choice")
+    meta = (
+        {
+            "path": field_path,
+            "literal": choice.text,
+            "main": asdict(choice),
+            "prefixes": [],
+            "suffixes": [],
+            "has_roles": True,
+        }
+        if (choice.group_id or choice.option_id)
+        else None
+    )
+    return choice.text, meta
+
+
+def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="：", path_prefix="nodes[0]"):
+    if not isinstance(node, dict):
+        raise AppError("VALIDATION_ERROR", f"{path_prefix} 必须为对象。", mutated=False)
+    allowed_keys = {
+        "time_prefix", "main", "prefixes", "suffixes", "fields",
+        "note", "children", "event_id",
+    }
+    unknown = sorted(set(node.keys()) - allowed_keys)
+    if unknown:
+        raise AppError("VALIDATION_ERROR", f"{path_prefix} 包含未支持字段：{', '.join(unknown)}", mutated=False)
+
+    indent = indent_unit * depth
+    expected_tokens = []
+    head_parts = []
+    tp = str(node.get("time_prefix") or "").strip()
+    if tp:
+        if any(c in tp for c in "\r\n\u2029"):
+            raise AppError("VALIDATION_ERROR", f"{path_prefix}.time_prefix 须为单行。", mutated=False)
+        head_parts.append(tp)
+
+    if node.get("main") is not None and str(node.get("main") if isinstance(node.get("main"), str) else node["main"].get("text", "")).strip():
+        tok_lit, tok_meta = _compose_token_spec(
+            {"main": node.get("main"), "prefixes": node.get("prefixes") or (), "suffixes": node.get("suffixes") or ()},
+            catalog,
+            field_path=f"{path_prefix}.head",
+        )
+        head_parts.append(tok_lit)
+        if tok_meta is not None:
+            expected_tokens.append(tok_meta)
+    elif node.get("prefixes") or node.get("suffixes"):
+        raise AppError("VALIDATION_ERROR", f"{path_prefix} 指定了 prefixes/suffixes 但缺少 main。", mutated=False)
+
+    raw_fields = node.get("fields") or []
+    field_items = []
+    if isinstance(raw_fields, dict):
+        for k, v in raw_fields.items():
+            vals = v if isinstance(v, list) else ([v] if v is not None else [])
+            field_items.append((k, vals))
+    elif isinstance(raw_fields, list):
+        for fidx, fobj in enumerate(raw_fields):
+            if not isinstance(fobj, dict) or "key" not in fobj:
+                raise AppError("VALIDATION_ERROR", f"{path_prefix}.fields[{fidx}] 必须包含 key。", mutated=False)
+            vals = fobj.get("values")
+            if vals is None:
+                vals = [fobj["value"]] if "value" in fobj and fobj["value"] is not None else []
+            elif not isinstance(vals, list):
+                vals = [vals]
+            field_items.append((fobj["key"], vals))
+    else:
+        raise AppError("VALIDATION_ERROR", f"{path_prefix}.fields 必须为对象或有序数组。", mutated=False)
+
+    kv_parts = []
+    for fidx, (k_spec, v_list) in enumerate(field_items):
+        k_lit, k_meta = _compose_token_spec(k_spec, catalog, field_path=f"{path_prefix}.fields[{fidx}].key")
+        if k_meta is not None:
+            expected_tokens.append(k_meta)
+        rendered_vals = []
+        for vidx, v_spec in enumerate(v_list):
+            if v_spec is None:
+                continue
+            if isinstance(v_spec, bool):
+                rendered_vals.append("是" if v_spec else "否")
+                continue
+            if isinstance(v_spec, (int, float)):
+                rendered_vals.append(str(v_spec))
+                continue
+            v_lit, v_meta = _compose_token_spec(v_spec, catalog, field_path=f"{path_prefix}.fields[{fidx}].values[{vidx}]")
+            if v_lit:
+                rendered_vals.append(v_lit)
+            if v_meta is not None:
+                expected_tokens.append(v_meta)
+        if rendered_vals:
+            # Native QuickKV & lindy-engine multi-value delimiter: Chinese enumeration comma `、`
+            kv_parts.append(f"{k_lit}{separator}{'、'.join(rendered_vals)}")
+
+    note = str(node.get("note") or "").replace("\r\n", " ").replace("\r", " ").replace("\n", " ").strip()
+    if note:
+        kv_parts.append(f"说明{separator}{note}")
+
+    chunks = []
+    if head_parts:
+        chunks.append(" ".join(head_parts))
+    chunks.extend(kv_parts)
+    lines = []
+    if chunks:
+        lines.append(f"{indent}- " + " ".join(chunks))
+    elif node.get("children"):
+        lines.append(f"{indent}- 记录")
+
+    eid = str(node.get("event_id") or "").strip()
+    if eid:
+        lines.append(f"{indent}  lindy-event-id:: {eid}")
+
+    for cidx, child in enumerate(node.get("children") or ()):
+        c_lines, c_tokens = _compose_node_lines(
+            child, catalog, depth=depth + 1, indent_unit=indent_unit, separator=separator,
+            path_prefix=f"{path_prefix}.children[{cidx}]",
+        )
+        lines.extend(c_lines)
+        expected_tokens.extend(c_tokens)
+    return lines, expected_tokens
+
+
+def handle_comp_compose(ctx, args, warnings):
+    """Pure read-only, zero-side-effect structured composition renderer + Recognizer round-trip verifier.
+
+    NEVER calls `flush_composition_ui()`, NEVER creates or modifies draft stores,
+    NEVER touches clipboard or GUI state.
+    """
+    store = ctx.get_composition_store(create=False)
+    catalog = _load_catalog(store) if store is not None else None
+    strict_prefix_order = bool(args.get("strict_prefix_order", True))
+    indent_unit = str(args.get("indent") or "  ")
+    separator = str(args.get("separator") or "：")
+
+    raw_items = args.get("items")
+    if raw_items is None:
+        if "nodes" in args:
+            raw_items = [{"id": args.get("id", "item-0"), "nodes": args["nodes"]}]
+        else:
+            raise AppError("INVALID_ARGUMENT", "comp.compose 需要 items 数组或 nodes 数组。", mutated=False)
+    if not isinstance(raw_items, list) or not raw_items:
+        raise AppError("INVALID_ARGUMENT", "comp.compose 的 items 必须为非空数组。", mutated=False)
+
+    recognizer = Recognizer(catalog) if catalog is not None else None
+    plain_words = _plain_word_set(ctx) if catalog is not None else set()
+
+    out_items = []
+    for idx, item in enumerate(raw_items):
+        if not isinstance(item, dict) or not isinstance(item.get("nodes"), list) or not item["nodes"]:
+            raise AppError("INVALID_ARGUMENT", f"items[{idx}] 必须为包含非空 nodes 数组的对象。", mutated=False)
+        item_id = item.get("id", f"item-{idx}")
+        all_lines = []
+        all_expected = []
+        for nidx, node in enumerate(item["nodes"]):
+            n_lines, n_tokens = _compose_node_lines(
+                node, catalog, depth=0, indent_unit=indent_unit, separator=separator,
+                path_prefix=f"items[{idx}].nodes[{nidx}]",
+            )
+            all_lines.extend(n_lines)
+            all_expected.extend(n_tokens)
+        markdown = "\n".join(all_lines)
+
+        token_checks = []
+        recovered = ambiguous = unresolved = render_only = missing = 0
+        plain_needs_review_count = 0
+        if recognizer is not None and catalog is not None:
+            doc = Document.from_raw(markdown)
+            rec_res = _recognize_document(
+                doc, recognizer, catalog, plain_words,
+                structured=True, strict_prefix_order=strict_prefix_order,
+                kv_only=False, ignore_markdown=False, summary_only=False,
+            )
+            plain_needs_review_count = int(rec_res.get("needs_confirmation_count", 0))
+            auto_by_lit = {}
+            for tok in rec_res.get("auto_attached_tokens", []):
+                auto_by_lit.setdefault(tok.get("literal", ""), []).append(tok)
+            needs_by_lit = {}
+            for cand in rec_res.get("needs_confirmation", []):
+                needs_by_lit.setdefault(cand.get("literal", ""), []).append(cand)
+            for exp in all_expected:
+                lit = exp["literal"]
+                if not exp["has_roles"]:
+                    render_only += 1
+                    token_checks.append({"path": exp["path"], "literal": lit, "status": "render_only"})
+                elif auto_by_lit.get(lit):
+                    matched = auto_by_lit[lit][0]
+                    canon = bool(matched.get("prefix_order_canonical", True))
+                    if strict_prefix_order and not canon:
+                        ambiguous += 1
+                        token_checks.append({"path": exp["path"], "literal": lit, "status": "ambiguous", "reason": "non_canonical_prefix_order"})
+                    else:
+                        recovered += 1
+                        token_checks.append({"path": exp["path"], "literal": lit, "status": "recovered", "prefix_order_canonical": canon})
+                elif needs_by_lit.get(lit):
+                    ambiguous += 1
+                    token_checks.append({"path": exp["path"], "literal": lit, "status": "ambiguous", "reason": "needs_confirmation"})
+                else:
+                    unresolved += 1
+                    token_checks.append({"path": exp["path"], "literal": lit, "status": "unresolved"})
+        else:
+            for exp in all_expected:
+                render_only += 1
+                token_checks.append({"path": exp["path"], "literal": exp["literal"], "status": "render_only"})
+
+        expected_count = len(all_expected)
+        missing = max(0, expected_count - (recovered + ambiguous + unresolved + render_only))
+        role_expected_count = sum(1 for exp in all_expected if exp.get("has_roles"))
+        if unresolved > 0 or missing > 0:
+            status = "blocked"
+            role_verification = "failed"
+        elif ambiguous > 0:
+            status = "warning"
+            role_verification = "partial_or_ambiguous"
+        elif catalog is None:
+            status = "render_only"
+            role_verification = "not_run_no_catalog"
+        elif expected_count == 0 or role_expected_count == 0:
+            # NEVER report `verified` when zero role-bearing tokens were checked!
+            status = "plain_rendered"
+            role_verification = "not_applicable_plain_fields"
+        elif recovered == role_expected_count:
+            status = "verified"
+            role_verification = "passed"
+        else:
+            status = "warning"
+            role_verification = "partial_coverage"
+
+        out_items.append({
+            "id": item_id,
+            "status": status,
+            "role_verification": role_verification,
+            "markdown": markdown,
+            "lines": all_lines,
+            "expected_tokens": all_expected,
+            "verification": {
+                "expected_count": expected_count,
+                "role_expected_count": role_expected_count,
+                "verified_count": recovered,
+                "recovered_count": recovered,
+                "ambiguous_count": ambiguous,
+                "unresolved_count": unresolved,
+                "render_only_count": render_only,
+                "missing_count": missing,
+                "plain_needs_review_count": plain_needs_review_count,
+                "tokens": token_checks,
+            },
+        })
+
+    return {
+        "protocol_version": 1,
+        "strict_prefix_order": strict_prefix_order,
+        "catalog_available": catalog is not None,
+        "items": out_items,
+    }
+
+
 def handle_comp_doc_render(ctx, args, warnings):
     ctx.flush_composition_ui()
     store = ctx.get_composition_store(create=False)
@@ -1952,6 +2281,22 @@ def register(dispatcher):
     dispatcher.register(CommandSpec(op="comp.doc.splice", summary="按区间替换模块正文内容", handler=handle_comp_doc_splice, mutating=True, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "start": {"type": "integer"}, "end": {"type": "integer"}, "text": {"type": "string"}, "expected_revision": {"type": "integer"}}}))
     dispatcher.register(CommandSpec(op="comp.doc.insert_token", summary="在模块正文插入结构化组合词（前缀+主词+后缀）", handler=handle_comp_doc_insert_token, mutating=True, params_schema={"type": "object", "required": ["main"], "properties": {"module": {"type": "string"}, "main": {}, "prefixes": {"type": "array"}, "suffixes": {"type": "array"}, "position": {"type": "integer"}, "expected_revision": {"type": "integer"}}}))
     dispatcher.register(CommandSpec(op="comp.doc.update_token", summary="修改已有组合词的前缀、主词或后缀", handler=handle_comp_doc_update_token, mutating=True, params_schema={"type": "object", "required": ["token_id"], "properties": {"token_id": {"type": "string"}, "module": {"type": "string"}, "main": {}, "prefixes": {"type": "array"}, "suffixes": {"type": "array"}, "expected_revision": {"type": "integer"}}}))
+    dispatcher.register(CommandSpec(
+        op="comp.compose",
+        summary="纯内存只读构造组合输入大纲并经原生 Recognizer 逐 token 回检（零草稿副作用）",
+        handler=handle_comp_compose,
+        mutating=False,
+        params_schema={
+            "type": "object",
+            "properties": {
+                "items": {"type": "array", "description": "批量请求项，每项含 id 和有序 nodes 树"},
+                "nodes": {"type": "array", "description": "单条快捷入口：有序 nodes 树"},
+                "strict_prefix_order": {"type": "boolean", "default": True},
+                "indent": {"type": "string", "default": "  "},
+                "separator": {"type": "string", "default": "："},
+            },
+        },
+    ))
     dispatcher.register(CommandSpec(op="comp.doc.render", summary="按模板清理与转写规则渲染模块最终文本", handler=handle_comp_doc_render, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "clean_template": {"type": "boolean"}, "apply_transcription": {"type": "boolean"}}}))
 
     dispatcher.register(CommandSpec(op="comp.snippet.list", summary="列出全部组合输入片段", handler=handle_comp_snippet_list, params_schema={"type": "object", "properties": {"module": {"type": "string"}}}))
