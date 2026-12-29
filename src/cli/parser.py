@@ -611,6 +611,10 @@ def build_parser():
     p_csnip = comp_sub.add_parser("snippet", help="组合输入片段管理")
     csnip_sub = p_csnip.add_subparsers(dest="_cmd_subaction", required=True)
     psl = csnip_sub.add_parser("list"); psl.add_argument("--module")
+    psl.add_argument("--query")
+    psl.add_argument("--id")
+    psl.add_argument("--summary", action="store_true")
+    psl.add_argument("--limit", type=int)
     psc = csnip_sub.add_parser("create"); psc.add_argument("name"); psc.add_argument("--module"); psc.add_argument("--text"); psc.add_argument("--file"); psc.add_argument("--stdin", action="store_true"); psc.add_argument("--line-index", type=int)
     psi = csnip_sub.add_parser("insert"); psi.add_argument("snippet_ids", nargs="+"); psi.add_argument("--module"); psi.add_argument("--position", type=int); psi.add_argument("--expected-revision", type=int)
     psd = csnip_sub.add_parser("delete"); psd.add_argument("snippet_id"); psd.add_argument("--dry-run", action="store_true"); psd.add_argument("--yes", action="store_true")
@@ -1030,7 +1034,7 @@ def translate_namespace(ns):
                 return "comp.doc.render", {"module": ns.module, "clean_template": not ns.raw, "apply_transcription": not ns.no_transcription}
         if act == "snippet":
             if sub == "list":
-                return "comp.snippet.list", {"module": ns.module}
+                return "comp.snippet.list", {"module": ns.module, "query": ns.query, "id": ns.id, "summary": ns.summary, "limit": ns.limit}
             if sub == "create":
                 return "comp.snippet.create", {"name": ns.name, "module": ns.module, "text": _read_text_input(ns.text, ns.file, ns.stdin), "line_index": ns.line_index}
             if sub == "insert":

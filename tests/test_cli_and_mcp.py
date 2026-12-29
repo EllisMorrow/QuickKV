@@ -674,10 +674,63 @@ class CliAndMcpTests(unittest.TestCase):
 
         snip = execute_command("comp.snippet.create", {"name": "结论段", "module": mid, "text": "- 结论：通过"}, data_root=str(root), mode="offline")
         self.assertTrue(snip["ok"], snip)
+        snapshot = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        found = execute_command(
+            "comp.snippet.list", {"query": "项目跟进", "summary": True},
+            data_root=str(root), mode="offline", read_only=True,
+        )
+        self.assertTrue(found["ok"], found)
+        self.assertEqual(found["data"]["items"][0]["id"], snip["data"]["id"])
+        self.assertNotIn("text", found["data"]["items"][0])
+        detail = execute_command(
+            "comp.snippet.list", {"id": snip["data"]["id"]},
+            data_root=str(root), mode="offline", read_only=True,
+        )
+        self.assertTrue(detail["ok"], detail)
+        self.assertIn("结论：通过", detail["data"]["items"][0]["text"])
+        choice = {"text": "已完成", "group_id": gid, "option_id": oid}
+        compose = execute_command(
+            "comp.compose", {"module_id": mid, "field_separator": "，", "nodes": [
+                {"fields": [{"key": "任务", "values": ["已完成", choice]},
+                            {"key": "结论", "values": [choice]}]},
+            ]}, data_root=str(root), mode="offline", read_only=True,
+        )
+        self.assertTrue(compose["ok"], compose)
+        item = compose["data"]["items"][0]
+        self.assertEqual(item["status"], "verified", item)
+        self.assertEqual(item["verification"]["verified_count"], 2)
+        self.assertIn("任务：已完成、已完成，结论：已完成", item["markdown"])
+        self.assertEqual(snapshot, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
+        from app.handlers import composition
+        recognize = composition._recognize_document
+
+        def lose_one_occurrence(*args, **kwargs):
+            recognized = recognize(*args, **kwargs)
+            recognized["auto_attached_tokens"] = recognized["auto_attached_tokens"][:1]
+            return recognized
+
+        same_choices = {"nodes": [{"fields": {"状态": [choice, choice]}}]}
+        with mock.patch.object(composition, "_recognize_document", side_effect=lose_one_occurrence):
+            lost = execute_command("comp.compose", same_choices, data_root=str(root), mode="offline", read_only=True)
+        self.assertTrue(lost["ok"], lost)
+        self.assertEqual(lost["data"]["items"][0]["verification"]["unresolved_count"], 1)
         ins = execute_command("comp.snippet.insert", {"module": mid, "snippet_ids": [snip["data"]["id"]]}, data_root=str(root), mode="offline")
         self.assertTrue(ins["ok"], ins)
         self.assertIn("结论：通过", ins["data"]["text"])
 
+        from core.composition.document import Document
+        from core.composition.store import CompositionStore
+
+        paths = RuntimePaths.from_root(root)
+        store = CompositionStore(paths.composition_db, paths.composition_library)
+        templates = store.get("templates")
+        templates[snip["data"]["id"]]["fragment"] = Document.from_raw("- 结论：重新审阅").to_record()
+        store.set("templates", templates)
+        updated = execute_command(
+            "comp.snippet.list", {"id": snip["data"]["id"]},
+            data_root=str(root), mode="offline", read_only=True,
+        )
+        self.assertIn("结论：重新审阅", updated["data"]["items"][0]["text"])
         fw = execute_command("comp.framework.save", {"name": "核对框架", "paths": ["任务", "结论"]}, data_root=str(root), mode="offline")
         self.assertTrue(fw["ok"], fw)
 

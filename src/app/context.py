@@ -307,6 +307,28 @@ class AppContext:
         self.word_manager.reload_all()
 
     @classmethod
+    def create_composition_reader(cls, target):
+        """Open the committed composition snapshot without loading mutable profile services."""
+        from configparser import ConfigParser, Error as ConfigError
+        from types import SimpleNamespace
+
+        config = ConfigParser()
+        try:
+            config.read(target.paths.config_file, encoding="utf-8-sig")
+            permissions = {
+                "cli_enabled": config.getboolean("CLI", "enabled", fallback=True),
+                **{f"cli_allow_{name}": config.getboolean("CLI", f"allow_{name}", fallback=False)
+                   for name in ("paste_injection", "key_simulation", "clipboard_history_read")},
+            }
+        except (ConfigError, OSError, ValueError) as exc:
+            raise AppError("STORAGE_ERROR", "无法读取 QuickKV CLI 权限配置。", mutated=False) from exc
+        return cls(
+            mode="offline", paths=target.paths, profile_dict=target.to_profile_dict(),
+            settings=SimpleNamespace(**permissions), word_manager=None,
+            ranking_state=None, template_renderer=None,
+        )
+
+    @classmethod
     def create_offline(cls, target):
         """Construct an isolated offline AppContext for a resolved target profile."""
         paths = target.paths

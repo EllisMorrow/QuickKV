@@ -76,6 +76,9 @@ qkv continuous draft submit --allow-inject --wait --json
   - 携带同一 `--request-id` 重试时，客户端会**强制锁定回原目标资料库**（即使桌面期间切到了其他资料库也不会错投新库）。
 - **旧版桌面端保护**：检测到仅支持激活的旧版 QuickKV 占有锁时，返回 `LEGACY_INSTANCE_UNSUPPORTED`（`mutated: false`），绝不绕过锁直写磁盘。
 
+
+已保存的组合片段可通过 `qkv --read-only comp snippet list --query "<主题>" --summary` 查询，或加 `--id <ID>` 获取指定片段、词项及词组。离线只读模式直接读取已提交的组合输入库，不触发草稿保存或词库恢复。组合构造可在 `comp compose --stdin` 的 JSON 中提供 `module_id`、`field_separator`，以及词项的 `group_id`、`option_id`。默认字段分隔为空格，支持中文逗号等分隔符。同键多值继续使用 `、`。
+
 ## 3. 授权与两阶段人工确认护栏
 
 **总开关默认开启**（`[CLI] enabled = True`）。可在托盘「AI / CLI 控制权限」中关闭「启用本地 CLI / MCP 控制」。

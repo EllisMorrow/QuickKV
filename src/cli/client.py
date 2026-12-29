@@ -532,6 +532,17 @@ def execute_command(
             registry_dir=effective_registry_dir, is_retry=is_retry,
         )
 
+    # These commands read one committed SQLite snapshot and have no draft or recovery side effects.
+    if effective_read_only and op in ("system.capabilities", "system.schema", "comp.group.list", "comp.module.list", "comp.snippet.list", "comp.compose"):
+        AppContext, disp = _load_offline_runtime(dispatcher)
+        try:
+            ctx = AppContext.create_composition_reader(target)
+        except AppError as err:
+            return build_error_envelope(
+                command=op, mode="offline", profile=target.to_profile_dict(), request_id=req_id, error=err,
+            )
+        return disp.dispatch(ctx, op, args, request_id=req_id, expected_data_root=target.data_root, read_only=True)
+
     # 3. Explicit offline mode (must acquire the exact same ownership lock as GUI)
     if mode == "offline":
         with acquire_exclusive_lock(target.user_data_dir, ownership_factory=ownership_factory) as acquired:

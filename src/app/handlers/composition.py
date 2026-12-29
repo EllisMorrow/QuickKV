@@ -8,6 +8,7 @@ from app.protocol import AppError, CommandSpec
 from core.composition.document import Choice, Document, Node, Token, new_id
 from core.composition.groups import Catalog, Group, Module, Numeric, Option, TIMESTAMP_ID
 from core.composition.recognition import Recognizer, attach_certain, is_modifier_order_canonical
+from core.composition.store import read_composition_records
 from core.composition.structure import clean_template_output, dimension_status, template_fragment
 from core.transcription import transcribe
 
@@ -423,10 +424,9 @@ def handle_comp_reload_markdown(ctx, args, warnings):
 
 
 def handle_comp_module_list(ctx, args, warnings):
-    ctx.flush_composition_ui()
-    store = ctx.get_composition_store(create=False)
-    catalog = _load_catalog(store)
-    active = store.get("active_session", catalog.selected_module) if store else catalog.selected_module
+    records = read_composition_records(ctx.paths.composition_db, ("catalog", "active_session"))
+    catalog = Catalog.load(records.get("catalog"))
+    active = records.get("active_session", catalog.selected_module)
     return {
         "selected_module": catalog.selected_module,
         "active_session": active,
@@ -529,9 +529,8 @@ def handle_comp_module_delete(ctx, args, warnings):
 
 
 def handle_comp_group_list(ctx, args, warnings):
-    ctx.flush_composition_ui()
-    store = ctx.get_composition_store(create=False)
-    catalog = _load_catalog(store)
+    records = read_composition_records(ctx.paths.composition_db, ("catalog",))
+    catalog = Catalog.load(records.get("catalog"))
     items = []
     for g in catalog.groups:
         entry = asdict(g)
@@ -1558,7 +1557,7 @@ def _compose_token_spec(spec, catalog, *, field_path=""):
     return choice.text, meta
 
 
-def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="：", path_prefix="nodes[0]"):
+def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="：", field_separator=" ", path_prefix="nodes[0]"):
     if not isinstance(node, dict):
         raise AppError("VALIDATION_ERROR", f"{path_prefix} 必须为对象。", mutated=False)
     allowed_keys = {
@@ -1572,21 +1571,25 @@ def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="
     indent = indent_unit * depth
     expected_tokens = []
     head_parts = []
+
+    def track(meta, start):
+        if meta is not None:
+            expected_tokens.append({**meta, "line_offset": 0, "column": start})
     tp = str(node.get("time_prefix") or "").strip()
     if tp:
         if any(c in tp for c in "\r\n\u2029"):
             raise AppError("VALIDATION_ERROR", f"{path_prefix}.time_prefix 须为单行。", mutated=False)
         head_parts.append(tp)
 
-    if node.get("main") is not None and str(node.get("main") if isinstance(node.get("main"), str) else node["main"].get("text", "")).strip():
+    main = node.get("main")
+    if isinstance(main, dict) or isinstance(main, str) and main.strip():
         tok_lit, tok_meta = _compose_token_spec(
             {"main": node.get("main"), "prefixes": node.get("prefixes") or (), "suffixes": node.get("suffixes") or ()},
             catalog,
             field_path=f"{path_prefix}.head",
         )
+        track(tok_meta, len(indent) + 2 + (len(tp) + 1 if tp else 0))
         head_parts.append(tok_lit)
-        if tok_meta is not None:
-            expected_tokens.append(tok_meta)
     elif node.get("prefixes") or node.get("suffixes"):
         raise AppError("VALIDATION_ERROR", f"{path_prefix} 指定了 prefixes/suffixes 但缺少 main。", mutated=False)
 
@@ -1612,9 +1615,8 @@ def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="
     kv_parts = []
     for fidx, (k_spec, v_list) in enumerate(field_items):
         k_lit, k_meta = _compose_token_spec(k_spec, catalog, field_path=f"{path_prefix}.fields[{fidx}].key")
-        if k_meta is not None:
-            expected_tokens.append(k_meta)
         rendered_vals = []
+        value_tokens = []
         for vidx, v_spec in enumerate(v_list):
             if v_spec is None:
                 continue
@@ -1626,10 +1628,17 @@ def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="
                 continue
             v_lit, v_meta = _compose_token_spec(v_spec, catalog, field_path=f"{path_prefix}.fields[{fidx}].values[{vidx}]")
             if v_lit:
+                value_tokens.append((len("、".join(rendered_vals)) + bool(rendered_vals), v_meta))
                 rendered_vals.append(v_lit)
-            if v_meta is not None:
-                expected_tokens.append(v_meta)
         if rendered_vals:
+            column = len(indent) + 2
+            if head_parts:
+                column += len(" ".join(head_parts)) + 1
+            if kv_parts:
+                column += len(field_separator.join(kv_parts)) + len(field_separator)
+            track(k_meta, column)
+            for offset, meta in value_tokens:
+                track(meta, column + len(k_lit) + len(separator) + offset)
             # Native QuickKV & lindy-engine multi-value delimiter: Chinese enumeration comma `、`
             kv_parts.append(f"{k_lit}{separator}{'、'.join(rendered_vals)}")
 
@@ -1640,7 +1649,8 @@ def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="
     chunks = []
     if head_parts:
         chunks.append(" ".join(head_parts))
-    chunks.extend(kv_parts)
+    if kv_parts:
+        chunks.append(field_separator.join(kv_parts))
     lines = []
     if chunks:
         lines.append(f"{indent}- " + " ".join(chunks))
@@ -1654,10 +1664,10 @@ def _compose_node_lines(node, catalog, *, depth=0, indent_unit="  ", separator="
     for cidx, child in enumerate(node.get("children") or ()):
         c_lines, c_tokens = _compose_node_lines(
             child, catalog, depth=depth + 1, indent_unit=indent_unit, separator=separator,
-            path_prefix=f"{path_prefix}.children[{cidx}]",
+            field_separator=field_separator, path_prefix=f"{path_prefix}.children[{cidx}]",
         )
+        expected_tokens.extend({**meta, "line_offset": meta["line_offset"] + len(lines)} for meta in c_tokens)
         lines.extend(c_lines)
-        expected_tokens.extend(c_tokens)
     return lines, expected_tokens
 
 
@@ -1667,11 +1677,14 @@ def handle_comp_compose(ctx, args, warnings):
     NEVER calls `flush_composition_ui()`, NEVER creates or modifies draft stores,
     NEVER touches clipboard or GUI state.
     """
-    store = ctx.get_composition_store(create=False)
-    catalog = _load_catalog(store) if store is not None else None
+    records = read_composition_records(ctx.paths.composition_db, ("catalog",))
+    catalog = Catalog.load(records["catalog"]) if "catalog" in records else None
     strict_prefix_order = bool(args.get("strict_prefix_order", True))
     indent_unit = str(args.get("indent") or "  ")
     separator = str(args.get("separator") or "：")
+    field_separator = str(args.get("field_separator") or " ")
+    if field_separator not in (" ", "，", ",", "；", ";"):
+        raise AppError("VALIDATION_ERROR", "不支持的组合字段分隔符。", mutated=False)
 
     raw_items = args.get("items")
     if raw_items is None:
@@ -1682,8 +1695,17 @@ def handle_comp_compose(ctx, args, warnings):
     if not isinstance(raw_items, list) or not raw_items:
         raise AppError("INVALID_ARGUMENT", "comp.compose 的 items 必须为非空数组。", mutated=False)
 
+    module_id = str(args.get("module_id") or "")
+    if module_id:
+        module = _find_module(catalog or Catalog.defaults(), module_id)
+        if catalog is not None and module.scope_limited:
+            group_ids = set(module.groups) | {TIMESTAMP_ID}
+            for group in catalog.groups:
+                if group.id in module.groups:
+                    group_ids.update((*group.prefixes, *group.suffixes))
+            catalog = replace(catalog, groups=tuple(group for group in catalog.groups if group.id in group_ids))
     recognizer = Recognizer(catalog) if catalog is not None else None
-    plain_words = _plain_word_set(ctx) if catalog is not None else set()
+    plain_words = _plain_word_set(ctx) if catalog is not None and ctx.word_manager is not None else set()
 
     out_items = []
     for idx, item in enumerate(raw_items):
@@ -1695,10 +1717,10 @@ def handle_comp_compose(ctx, args, warnings):
         for nidx, node in enumerate(item["nodes"]):
             n_lines, n_tokens = _compose_node_lines(
                 node, catalog, depth=0, indent_unit=indent_unit, separator=separator,
-                path_prefix=f"items[{idx}].nodes[{nidx}]",
+                field_separator=field_separator, path_prefix=f"items[{idx}].nodes[{nidx}]",
             )
+            all_expected.extend({**meta, "line_offset": meta["line_offset"] + len(all_lines)} for meta in n_tokens)
             all_lines.extend(n_lines)
-            all_expected.extend(n_tokens)
         markdown = "\n".join(all_lines)
 
         token_checks = []
@@ -1712,19 +1734,34 @@ def handle_comp_compose(ctx, args, warnings):
                 kv_only=False, ignore_markdown=False, summary_only=False,
             )
             plain_needs_review_count = int(rec_res.get("needs_confirmation_count", 0))
-            auto_by_lit = {}
-            for tok in rec_res.get("auto_attached_tokens", []):
-                auto_by_lit.setdefault(tok.get("literal", ""), []).append(tok)
-            needs_by_lit = {}
-            for cand in rec_res.get("needs_confirmation", []):
-                needs_by_lit.setdefault(cand.get("literal", ""), []).append(cand)
+            attached = {(tok["start"], tok["end"]): tok for tok in rec_res.get("auto_attached_tokens", [])}
+            needs = {(cand["start"], cand["end"]) for cand in rec_res.get("needs_confirmation", [])}
+            line_starts = [0]
+            for line in all_lines:
+                line_starts.append(line_starts[-1] + len(line) + 1)
+
+            def matches_roles(expected, actual):
+                for role in ("main", "prefixes", "suffixes"):
+                    exp_choices = [expected[role]] if role == "main" else expected[role]
+                    actual_choices = [actual[role]] if role == "main" else actual[role]
+                    if len(exp_choices) != len(actual_choices):
+                        return False
+                    for exp, got in zip(exp_choices, actual_choices):
+                        if exp["text"] != got["text"] or any(
+                            exp[key] and exp[key] != got[key] for key in ("group_id", "option_id")
+                        ):
+                            return False
+                return True
+
             for exp in all_expected:
                 lit = exp["literal"]
+                start = line_starts[exp["line_offset"]] + exp["column"]
+                span = (start, start + len(lit))
+                matched = attached.get(span)
                 if not exp["has_roles"]:
                     render_only += 1
                     token_checks.append({"path": exp["path"], "literal": lit, "status": "render_only"})
-                elif auto_by_lit.get(lit):
-                    matched = auto_by_lit[lit][0]
+                elif matched and matches_roles(exp, matched):
                     canon = bool(matched.get("prefix_order_canonical", True))
                     if strict_prefix_order and not canon:
                         ambiguous += 1
@@ -1732,7 +1769,10 @@ def handle_comp_compose(ctx, args, warnings):
                     else:
                         recovered += 1
                         token_checks.append({"path": exp["path"], "literal": lit, "status": "recovered", "prefix_order_canonical": canon})
-                elif needs_by_lit.get(lit):
+                elif matched:
+                    unresolved += 1
+                    token_checks.append({"path": exp["path"], "literal": lit, "status": "unresolved", "reason": "role_identity_mismatch"})
+                elif span in needs:
                     ambiguous += 1
                     token_checks.append({"path": exp["path"], "literal": lit, "status": "ambiguous", "reason": "needs_confirmation"})
                 else:
@@ -1811,23 +1851,64 @@ def handle_comp_doc_render(ctx, args, warnings):
 
 
 def handle_comp_snippet_list(ctx, args, warnings):
-    ctx.flush_composition_ui()
-    store = ctx.get_composition_store(create=False)
-    templates = store.get("templates", {}) if store is not None else {}
+    records = read_composition_records(ctx.paths.composition_db, ("templates", "catalog"))
+    templates = records.get("templates", {})
+    catalog = Catalog.load(records.get("catalog"))
     module_filter = args.get("module")
+    query = str(args.get("query") or "").strip().casefold()
+    snippet_id = args.get("id")
     items = []
     for tid, payload in templates.items():
-        if module_filter and payload.get("module") != module_filter:
+        module_id = payload.get("module", "")
+        if (snippet_id and tid != snippet_id) or (module_filter and module_id != module_filter):
             continue
+        module = next((item for item in catalog.modules if item.id == module_id), None)
         frag = Document.load(payload["fragment"])
-        items.append({
-            "id": tid,
-            "name": payload.get("name", ""),
-            "module": payload.get("module", ""),
-            "text": frag.text,
-            "token_count": len(frag.tokens),
-        })
-    return {"total": len(items), "items": items}
+        name = payload.get("name", "")
+        if query and query not in " ".join((name, module.name if module else "", frag.text)).casefold():
+            continue
+        item = {"id": tid, "name": name, "module": module_id, "token_count": len(frag.tokens)}
+        if snippet_id:
+            item["text"] = frag.text
+            item["tokens"] = [_serialize_attached_token(token, catalog) for token in frag.tokens]
+            group_ids = set(module.groups if module else ())
+            chosen_options = set()
+            for token in frag.tokens:
+                for choice in (*token.prefixes, token.main, *token.suffixes):
+                    group_ids.add(choice.group_id)
+                    chosen_options.add(choice.option_id)
+            item["groups"] = [
+                {**asdict(group), "options": [asdict(option) for index, option in enumerate(group.options)
+                                             if index < 12 or option.id in chosen_options],
+                 "option_count": len(group.options)}
+                for group in catalog.groups if group.id in group_ids
+            ]
+        elif not args.get("summary"):
+            item["text"] = frag.text
+        items.append(item)
+    if snippet_id and not items:
+        raise AppError("NOT_FOUND", "未找到组合输入片段。", mutated=False)
+    limit = max(1, int(args.get("limit") or len(items) or 1))
+    result = {"total": len(items), "items": items[:limit]}
+    if args.get("summary") and not snippet_id:
+        matching_modules = {item["module"] for item in result["items"]}
+        modules = [
+            module for module in catalog.modules
+            if (not module_filter or module.id == module_filter)
+            and (module.id in matching_modules or not query or query in module.name.casefold())
+        ][:limit]
+        group_ids = {group_id for module in modules for group_id in module.groups}
+        groups = [
+            group for group in catalog.groups
+            if group.id in group_ids or (query and query in group.name.casefold())
+        ][:limit * 2]
+        result["modules"] = [asdict(module) for module in modules]
+        result["groups"] = [
+            {**asdict(group), "options": [asdict(option) for option in group.options[:12]],
+             "option_count": len(group.options)}
+            for group in groups
+        ]
+    return result
 
 
 def handle_comp_snippet_create(ctx, args, warnings):
@@ -2294,12 +2375,14 @@ def register(dispatcher):
                 "strict_prefix_order": {"type": "boolean", "default": True},
                 "indent": {"type": "string", "default": "  "},
                 "separator": {"type": "string", "default": "："},
+                "field_separator": {"type": "string", "default": " "},
+                "module_id": {"type": "string"},
             },
         },
     ))
     dispatcher.register(CommandSpec(op="comp.doc.render", summary="按模板清理与转写规则渲染模块最终文本", handler=handle_comp_doc_render, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "clean_template": {"type": "boolean"}, "apply_transcription": {"type": "boolean"}}}))
 
-    dispatcher.register(CommandSpec(op="comp.snippet.list", summary="列出全部组合输入片段", handler=handle_comp_snippet_list, params_schema={"type": "object", "properties": {"module": {"type": "string"}}}))
+    dispatcher.register(CommandSpec(op="comp.snippet.list", summary="列出全部组合输入片段", handler=handle_comp_snippet_list, params_schema={"type": "object", "properties": {"module": {"type": "string"}, "id": {"type": "string"}, "query": {"type": "string"}, "summary": {"type": "boolean"}, "limit": {"type": "integer"}}}))
     dispatcher.register(CommandSpec(op="comp.snippet.create", summary="从文本或大纲分支创建片段", handler=handle_comp_snippet_create, mutating=True, params_schema={"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "module": {"type": "string"}, "text": {"type": "string"}, "line_index": {"type": "integer"}}}))
     dispatcher.register(CommandSpec(op="comp.snippet.insert", summary="按顺序将一个或多个片段插入模块正文", handler=handle_comp_snippet_insert, mutating=True, params_schema={"type": "object", "properties": {"snippet_id": {"type": "string"}, "snippet_ids": {"type": "array", "items": {"type": "string"}}, "module": {"type": "string"}, "position": {"type": "integer"}, "expected_revision": {"type": "integer"}}}))
     dispatcher.register(CommandSpec(op="comp.snippet.delete", summary="删除片段（需人工确认）", handler=handle_comp_snippet_delete, mutating=True, destructive=True, params_schema={"type": "object", "required": ["snippet_id"], "properties": {"snippet_id": {"type": "string"}, "dry_run": {"type": "boolean"}, "yes": {"type": "boolean"}}}))

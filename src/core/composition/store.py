@@ -90,6 +90,19 @@ def replace_library(path, expected, contents):
             staging.unlink(missing_ok=True)
 
 
+def read_composition_records(path, keys):
+    """Read committed composition records without opening recovery or GUI drafts."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)) as conn:
+        if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+            raise CompositionStorageError("组合输入数据库版本无法读取")
+        placeholders = ",".join("?" for _ in keys)
+        rows = conn.execute(f"SELECT key, data FROM records WHERE key IN ({placeholders})", tuple(keys))
+        return {key: json.loads(data) for key, data in rows}
+
+
 class CompositionStore:
     def __init__(self, path, library_path, *, publish=replace_library):
         self.path = Path(path)
